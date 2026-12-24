@@ -1,0 +1,210 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Outfit";
+  src: url("/assets/outfit.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --wp-bg: #0b0c0d;
+  --wp-surface: #14171a;
+  --wp-surface-variant: #1c2024;
+  --wp-secondary: #252a2f;
+  --wp-text: #f5f7f8;
+  --wp-muted: #98a2ab;
+  --wp-border: #2a3036;
+  --wp-primary: #00d97e;
+  --wp-primary-bright: #10e682;
+  --wp-success: #10e682;
+  --wp-success-text: #6ee7b7;
+  --wp-warning-text: #fcd34d;
+  --wp-error-text: #fca5a5;
+  --wp-gold: #10e682;
+  --wp-gold-text: #6ee7b7;
+  --wp-gold-fg: #0b0c0d;
+  --wp-nav: #0b0c0d;
+  --wp-live: #ef4444;
+  --wp-error: #ef4444;
+  --wp-scoreboard: #0b0c0d;
+}
+
+html.light {
+  --wp-bg: #f3f5f7;
+  --wp-surface: #ffffff;
+  --wp-surface-variant: #eef1f4;
+  --wp-secondary: #e2e6eb;
+  --wp-text: #0b0c0d;
+  --wp-muted: #4b5563;
+  --wp-border: #d4dce3;
+  --wp-primary: #059669;
+  --wp-primary-bright: #10e682;
+  --wp-success: #059669;
+  --wp-success-text: #047857;
+  --wp-warning-text: #92400e;
+  --wp-error-text: #b91c1c;
+  --wp-gold: #047857;
+  --wp-gold-text: #065f46;
+  --wp-gold-fg: #ffffff;
+  --wp-nav: #0b0c0d;
+  --wp-live: #dc2626;
+  --wp-error: #dc2626;
+  --wp-scoreboard: #0b0c0d;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--wp-bg);
+  color: var(--wp-text);
+  font-family: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--wp-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Custom clean thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(155, 166, 184, 0.25);
+  border-radius: 999px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* High Contrast Odds Theme (#40) */
+html.wp-high-contrast {
+  --wp-bg: #05070A;
+  --wp-surface: #0D1117;
+  --wp-surface-variant: #161B22;
+  --wp-border: #6E7681;
+  --wp-text: #FFFFFF;
+  --wp-muted: #CBD5E1;
+  --wp-primary: #22C55E;
+  --wp-gold: #FACC15;
+}
+
+@keyframes wpFlashUp {
+  0% {
+    background-color: rgba(34, 197, 94, 0.35);
+    border-color: #22C55E;
+  }
+  100% {
+    background-color: var(--wp-surface-variant);
+  }
+}
+
+@keyframes wpFlashDown {
+  0% {
+    background-color: rgba(239, 68, 68, 0.35);
+    border-color: #EF4444;
+  }
+  100% {
+    background-color: var(--wp-surface-variant);
+  }
+}
+
+.wp-odd-up {
+  animation: wpFlashUp 2.2s ease-out;
+}
+
+.wp-odd-down {
+  animation: wpFlashDown 2.2s ease-out;
+}
+
+@keyframes wpShimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+.wp-skeleton {
+  background: linear-gradient(90deg, var(--wp-surface-variant) 25%, var(--wp-secondary) 50%, var(--wp-surface-variant) 75%);
+  background-size: 800px 100%;
+  animation: wpShimmer 1.4s infinite linear;
+}
+
+@keyframes wpNextPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 230, 130, 0);
+  }
+  50% {
+    transform: scale(1.18);
+    background: radial-gradient(circle at 35% 35%, #10e682, #2e3336 70%);
+    box-shadow: 0 0 8px rgba(16, 230, 130, 0.3);
+  }
+}
+
+@keyframes wpActivePop {
+  0% { transform: scale(0.85) rotate(-18deg); }
+  55% { transform: scale(1.18) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.wp-slot-next-dot {
+  background-color: #55595c;
+  animation: wpNextPulse 1.4s ease-in-out infinite;
+}
+
+.wp-slot-current-icon {
+  animation: wpActivePop 0.95s ease-out;
+}
+
+@media print {
+  header,
+  nav,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+  body,
+  html {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+}
+
