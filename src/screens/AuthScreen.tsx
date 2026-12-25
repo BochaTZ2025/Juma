@@ -156,16 +156,17 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-6 pb-24">
+    <div className="mx-auto max-w-md px-3 py-6 pb-28 sm:px-4">
+      <div className="wp-card rounded-2xl p-4 sm:p-6">
       <div className="mb-4 space-y-2 border-b border-[var(--wp-border)] pb-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-semibold">
-            {country.flag} {country.displayName} · <span className="text-[var(--wp-gold)]">{currency}</span>
+            {country.flag} {country.displayName} · <span className="text-[var(--wp-primary)]">{currency}</span>
           </span>
           <select
             value={countryCode}
             onChange={(e) => handleSelectCountry(e.target.value)}
-            className="max-w-[54%] rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-2.5 py-1 text-xs font-bold"
+            className="wp-input max-w-[54%] rounded-lg px-2.5 py-1.5 text-xs font-bold"
           >
             {ACTIVE_COUNTRIES.map((c) => (
               <option key={c.code} value={c.code}>
@@ -179,7 +180,7 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
             ? 'Deposit: Mobile Money (USSD Push) or Mastercard / Visa · Abliner'
             : 'Worldwide Deposit: Mastercard / Visa Card Checkout · Abliner'}
         </div>
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-[11px] font-semibold text-emerald-300">
+        <div className="rounded-xl border border-[var(--wp-primary)]/25 bg-[var(--wp-primary)]/10 px-3 py-2 text-[11px] font-semibold text-[var(--wp-success-text)]">
           {CountryHelper.trustedStatement(countryCode, currency, lang)}
         </div>
       </div>
@@ -199,7 +200,7 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
         </p>
       </div>
 
-      <div className="mb-5 grid grid-cols-2 border-b border-[var(--wp-border)]">
+      <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface-2)] p-1">
         {[
           { id: 'login' as const, label: 'LOGIN' },
           { id: 'register' as const, label: 'JOIN NOW' },
@@ -213,10 +214,10 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
                 setMode(t.id);
                 setErrorText(null);
               }}
-              className={`border-b-2 py-2.5 text-xs font-extrabold transition ${
+              className={`min-h-[42px] rounded-lg text-xs font-extrabold transition ${
                 active
-                  ? 'border-[var(--wp-primary)] text-[var(--wp-success)]'
-                  : 'border-transparent text-[var(--wp-muted)]'
+                  ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] shadow-sm'
+                  : 'text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
               }`}
             >
               {t.label}
@@ -227,7 +228,7 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
 
       <form onSubmit={submit} className="space-y-4">
         {mode === 'register' && (
-          <div className="space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3.5">
+          <div className="space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface-2)]/70 p-3.5">
             <div>
               <label className="mb-1 block text-xs font-bold">
                 {sw ? `Nchi (${ACTIVE_COUNTRIES.length} duniani)` : `Country (${ACTIVE_COUNTRIES.length} worldwide)`}
@@ -291,7 +292,7 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
                 );
               }}
               placeholder={country.placeholder}
-              className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2.5 pr-24 text-sm focus:border-[var(--wp-primary)] focus:outline-none"
+              className="wp-input min-h-[44px] w-full rounded-xl px-3 py-2.5 pr-24 text-sm"
             />
             {net && (
               <span className="absolute right-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--wp-secondary)] px-2 py-0.5 text-[11px] font-bold text-[var(--wp-success)]">
@@ -332,7 +333,7 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
               maxLength={4}
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2.5 text-sm focus:border-[var(--wp-primary)] focus:outline-none"
+              className="wp-input min-h-[44px] w-full rounded-xl px-3 py-2.5 text-sm"
             />
           </div>
         )}
@@ -427,7 +428,7 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
         <button
           type="submit"
           disabled={busy}
-          className="h-12 w-full rounded-lg bg-[var(--wp-primary)] text-sm font-black text-white shadow disabled:opacity-50"
+          className="wp-btn-primary h-12 w-full rounded-xl text-sm disabled:opacity-50"
         >
           {busy
             ? 'PLEASE WAIT…'
@@ -447,12 +448,13 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
               setMode('login');
               setErrorText(null);
             }}
-            className="w-full py-2 text-center text-xs font-bold text-[var(--wp-success)]"
+            className="w-full py-2 text-center text-xs font-bold text-[var(--wp-primary)] hover:underline"
           >
             ALREADY HAVE AN ACCOUNT? LOGIN
           </button>
         )}
       </form>
+      </div>
     </div>
   );
 };

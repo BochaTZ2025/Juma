@@ -127,14 +127,14 @@ export const LeagueBrowserModal: React.FC = () => {
   if (!leagueBrowserOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3">
-      <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[var(--wp-border)] px-4 py-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm">
+      <div className="wp-card wp-modal-enter flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[var(--wp-border)] px-4 py-3.5">
           <div>
-            <h3 className="text-lg font-extrabold">
+            <h3 className="text-base font-black tracking-tight sm:text-lg">
               WinPari · {sw ? 'A–Z Nchi & Ligi' : 'A–Z Nations & Leagues'}
             </h3>
-            <p className="text-[11px] font-semibold text-[var(--wp-muted)]">
+            <p className="wp-tabular text-[11px] font-semibold text-[var(--wp-muted)]">
               {visibleGroups.length} {sw ? 'Nchi' : 'Nations'} · {totalVisibleLeagues}{' '}
               {sw ? 'Ligi' : 'Leagues'} · {activeMatches.length} {sw ? 'Mechi' : 'Matches'}
             </p>
@@ -142,14 +142,15 @@ export const LeagueBrowserModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setLeagueBrowserOpen(false)}
-            className="rounded-full p-1 hover:bg-[var(--wp-surface-variant)]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface-variant)] text-[var(--wp-text)] transition hover:border-[var(--wp-primary)]/40"
+            aria-label="Close"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
         {/* Sports Filter Bar */}
-        <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 py-2.5">
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 py-2.5">
           {SPORT_ITEMS.filter((item) => item.slug === 'all' || (sportCounts.get(item.slug) ?? 0) > 0).map(
             (item) => {
               const active = sport === item.slug;
@@ -162,14 +163,14 @@ export const LeagueBrowserModal: React.FC = () => {
                     setSport(item.slug);
                     setLetterFilter('ALL');
                   }}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                     active
-                      ? 'bg-[var(--wp-primary)] text-white'
-                      : 'bg-[var(--wp-surface-variant)] text-[var(--wp-text)] hover:brightness-110'
+                      ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                      : 'border border-[var(--wp-border)] bg-[var(--wp-bg)] text-[var(--wp-text)] hover:border-[var(--wp-primary)]/40'
                   }`}
                 >
                   {item.icon} {item.label}{' '}
-                  <span className="opacity-80 tabular-nums">({cnt})</span>
+                  <span className="wp-tabular opacity-80">({cnt})</span>
                 </button>
               );
             }
@@ -177,9 +178,9 @@ export const LeagueBrowserModal: React.FC = () => {
         </div>
 
         {/* Search Input */}
-        <div className="px-3 pb-2">
-          <div className="flex items-center gap-2 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 py-2">
-            <Search className="h-4 w-4 text-[var(--wp-muted)]" />
+        <div className="px-3 pb-2.5">
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 py-2 focus-within:border-[var(--wp-primary)]">
+            <Search className="h-4 w-4 text-[var(--wp-primary)]" />
             <input
               type="text"
               value={search}
@@ -187,10 +188,15 @@ export const LeagueBrowserModal: React.FC = () => {
               placeholder={
                 sw ? 'Tafuta nchi, ligi au timu (mf. Kenya, EPL, Brazil)' : 'Search nation, league or team (e.g. Kenya, EPL, Brazil)'
               }
-              className="w-full bg-transparent text-sm focus:outline-none"
+              className="w-full bg-transparent text-sm text-[var(--wp-text)] placeholder-[var(--wp-muted)] focus:outline-none"
             />
             {search && (
-              <button type="button" onClick={() => setSearch('')} className="text-[var(--wp-muted)]">
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="rounded-lg p-1 text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
+                aria-label="Clear search"
+              >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
@@ -199,14 +205,14 @@ export const LeagueBrowserModal: React.FC = () => {
 
         {/* A-Z Quick Jump Strip */}
         {availableLetters.length > 1 && !term && (
-          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-[var(--wp-border)]/60 px-3 py-1.5">
+          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-[var(--wp-border)] px-3 py-2">
             <button
               type="button"
               onClick={() => setLetterFilter('ALL')}
-              className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-black ${
+              className={`shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-black transition ${
                 letterFilter === 'ALL'
-                  ? 'bg-[#EAB308] text-[#2D1B06]'
-                  : 'bg-[var(--wp-surface-variant)] text-[var(--wp-muted)]'
+                  ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                  : 'bg-[var(--wp-bg)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
               }`}
             >
               A–Z
@@ -216,10 +222,10 @@ export const LeagueBrowserModal: React.FC = () => {
                 key={ch}
                 type="button"
                 onClick={() => setLetterFilter(ch)}
-                className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-black ${
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-black transition ${
                   letterFilter === ch
-                    ? 'bg-[var(--wp-primary)] text-white'
-                    : 'bg-[var(--wp-surface-variant)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
+                    ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                    : 'bg-[var(--wp-bg)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
                 }`}
               >
                 {ch}
@@ -231,7 +237,7 @@ export const LeagueBrowserModal: React.FC = () => {
         {/* Nations & Leagues List */}
         <div className="flex-1 divide-y divide-[var(--wp-border)] overflow-y-auto border-t border-[var(--wp-border)]">
           {visibleGroups.length === 0 ? (
-            <p className="p-6 text-center text-sm text-[var(--wp-muted)]">
+            <p className="p-8 text-center text-sm text-[var(--wp-muted)]">
               {sw ? 'Hakuna nchi au ligi zinazopatikana.' : 'No nations or leagues available.'}
             </p>
           ) : (
@@ -243,30 +249,30 @@ export const LeagueBrowserModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setExpanded((p) => ({ ...p, [country]: !isOpen }))}
-                    className="flex w-full items-center justify-between px-4 py-3 hover:bg-[var(--wp-surface-variant)]/50"
+                    className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 transition hover:bg-[var(--wp-surface-variant)]/55"
                   >
                     <div className="flex items-center gap-2.5 text-sm font-bold">
                       {flag !== '🏳️' ? (
                         <span className="text-base leading-none">{flag}</span>
                       ) : (
-                        <Globe className="h-4 w-4 text-[var(--wp-success)]" />
+                        <Globe className="h-4 w-4 text-[var(--wp-primary)]" />
                       )}
                       <span>{country}</span>
                       {totalLive > 0 && (
-                        <span className="rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[10px] font-black text-[#EF4444]">
+                        <span className="rounded-md bg-[#EF4444]/15 px-1.5 py-0.5 text-[10px] font-black text-[#EF4444]">
                           {totalLive} LIVE
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 text-xs text-[var(--wp-muted)]">
-                      <span>
+                      <span className="wp-tabular">
                         {items.length} {sw ? 'ligi' : items.length === 1 ? 'league' : 'leagues'} · {totalMatches}
                       </span>
                       {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                     </div>
                   </button>
                   {isOpen && (
-                    <div className="bg-[var(--wp-surface-variant)]/50 divide-y divide-[var(--wp-border)]/40">
+                    <div className="divide-y divide-[var(--wp-border)]/60 bg-[var(--wp-bg)]/60">
                       {items.length > 1 && (
                         <button
                           type="button"
@@ -276,12 +282,12 @@ export const LeagueBrowserModal: React.FC = () => {
                             setLeagueBrowserOpen(false);
                             navigate('search');
                           }}
-                          className="flex w-full items-center justify-between py-2 pl-10 pr-4 text-left text-xs font-extrabold text-[var(--wp-success)] hover:bg-[var(--wp-surface-variant)]"
+                          className="flex min-h-[42px] w-full items-center justify-between py-2 pl-10 pr-4 text-left text-xs font-extrabold text-[var(--wp-primary)] transition hover:bg-[var(--wp-surface-variant)]"
                         >
                           <span>
                             {sw ? `Tazama mechi zote za ${country}` : `View all ${country} matches`}
                           </span>
-                          <span className="flex items-center gap-1 tabular-nums">
+                          <span className="wp-tabular flex items-center gap-1">
                             {totalMatches}
                             <ChevronRight className="h-3.5 w-3.5" />
                           </span>
@@ -296,10 +302,10 @@ export const LeagueBrowserModal: React.FC = () => {
                             setLeagueBrowserOpen(false);
                             navigate(`upcoming?sport=${league.sport.slug}`);
                           }}
-                          className="flex w-full items-center justify-between py-2.5 pl-10 pr-4 text-left text-sm hover:bg-[var(--wp-surface-variant)]"
+                          className="flex min-h-[46px] w-full items-center justify-between py-2.5 pl-10 pr-4 text-left text-sm transition hover:bg-[var(--wp-surface-variant)]"
                         >
                           <div className="min-w-0 pr-2">
-                            <div className="truncate font-semibold">{league.name}</div>
+                            <div className="truncate font-semibold text-[var(--wp-text)]">{league.name}</div>
                             <div className="flex items-center gap-2 text-[10px] text-[var(--wp-muted)]">
                               <span>{league.sport.name}</span>
                               {maxOpts > 0 && <span>· {maxOpts}+ opts</span>}
@@ -308,7 +314,7 @@ export const LeagueBrowserModal: React.FC = () => {
                               )}
                             </div>
                           </div>
-                          <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-[var(--wp-muted)] tabular-nums">
+                          <span className="wp-tabular flex shrink-0 items-center gap-1 text-xs font-bold text-[var(--wp-muted)]">
                             {count}
                             <ChevronRight className="h-4 w-4" />
                           </span>

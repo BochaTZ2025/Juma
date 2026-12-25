@@ -272,7 +272,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
               onClick={() => setSubView('queue')}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
                 subView === 'queue'
-                  ? 'bg-[var(--wp-primary)] text-white'
+                  ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                   : 'text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
               }`}
             >
@@ -286,7 +286,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
               onClick={() => setSubView('settings')}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
                 subView === 'settings'
-                  ? 'bg-[var(--wp-primary)] text-white'
+                  ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                   : 'text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
               }`}
             >
@@ -308,25 +308,25 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4">
+        <div className="wp-card rounded-2xl p-4">
           <div className="text-xs text-[var(--wp-muted)]">Pending Review</div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+          <div className="mt-1 flex items-baseline gap-2 wp-tabular">
             <span className="text-xl font-bold text-amber-400">{summary.pendingCount}</span>
             <span className="text-xs text-[var(--wp-muted)]">${summary.pendingUsd.toFixed(2)}</span>
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4">
+        <div className="wp-card rounded-2xl p-4">
           <div className="text-xs text-[var(--wp-muted)]">Approved Total</div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+          <div className="mt-1 flex items-baseline gap-2 wp-tabular">
             <span className="text-xl font-bold text-emerald-400">{summary.approvedCount}</span>
             <span className="text-xs text-[var(--wp-muted)]">${summary.approvedUsd.toFixed(2)}</span>
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4">
+        <div className="wp-card rounded-2xl p-4">
           <div className="text-xs text-[var(--wp-muted)]">Rejected</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-[var(--wp-text)]">{summary.rejectedCount}</div>
+          <div className="mt-1 text-xl font-bold wp-tabular text-[var(--wp-text)]">{summary.rejectedCount}</div>
         </div>
-        <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4">
+        <div className="wp-card rounded-2xl p-4">
           <div className="text-xs text-[var(--wp-muted)]">Channel Status</div>
           <div className={`mt-1 text-sm font-bold ${config.enabled && config.walletAddress ? 'text-emerald-400' : 'text-amber-400'}`}>
             {config.enabled && config.walletAddress ? 'Live for Players' : 'Setup Needed'}
@@ -336,7 +336,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
 
       {/* Sub-View 1: Screenshot Proofs Queue */}
       {subView === 'queue' ? (
-        <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] overflow-hidden">
+        <div className="wp-card rounded-2xl overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--wp-border)] p-4">
             <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[var(--wp-bg)] p-0.5">
               {(['pending', 'approved', 'rejected', 'all'] as const).map((st) => (
@@ -387,7 +387,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
                 <button
                   type="button"
                   onClick={() => setSubView('settings')}
-                  className="mt-3 rounded-lg bg-[var(--wp-primary)] px-4 py-2 text-xs font-bold text-white"
+                  className="wp-btn-primary mt-3 rounded-lg px-4 py-2 text-xs"
                 >
                   Configure TRON Wallet
                 </button>
@@ -487,7 +487,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
                             onClick={() => openReview(dep)}
                             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
                               dep.status === 'pending'
-                                ? 'bg-[var(--wp-primary)] text-white hover:brightness-110'
+                                ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] hover:brightness-110'
                                 : 'border border-[var(--wp-border)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
                             }`}
                           >
@@ -506,7 +506,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
         /* Sub-View 2: Admin TRON Wallet Details Settings */
         <form
           onSubmit={handleSaveConfig}
-          className="grid grid-cols-1 gap-5 lg:grid-cols-12 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-5"
+          className="wp-card grid grid-cols-1 gap-5 lg:grid-cols-12 rounded-2xl p-5"
         >
           <div className="lg:col-span-8 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--wp-border)] pb-3">
@@ -620,7 +620,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
               <button
                 type="submit"
                 disabled={savingConfig}
-                className="inline-flex items-center gap-2 rounded-lg bg-[var(--wp-primary)] px-5 py-2.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50"
+                className="wp-btn-primary inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-xs disabled:opacity-50"
               >
                 {savingConfig ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                 <span>Save TRON Details</span>
@@ -681,7 +681,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
           onClick={() => setSelected(null)}
         >
           <div
-            className="grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-y-auto rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] md:grid-cols-12"
+            className="wp-card wp-modal-enter grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-y-auto rounded-2xl md:grid-cols-12"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Screenshot Pane */}
@@ -835,7 +835,7 @@ export const AdminTronManager: React.FC<AdminTronManagerProps> = ({
                     type="button"
                     disabled={reviewingId === selected.id}
                     onClick={() => void submitReview(selected, 'approve')}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[var(--wp-primary)] text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
+                    className="wp-btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-lg text-xs disabled:opacity-50"
                   >
                     {reviewingId === selected.id ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

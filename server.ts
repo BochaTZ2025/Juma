@@ -5,6 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CrashRoomServer } from './server/crashRoom.ts';
+import { registerAgentDepositRoutes } from './server/agentDepositRoutes.ts';
+import { registerCashoutAndWalletRoutes } from './server/cashoutAndWalletRoutes.ts';
+import { registerCasinoRoutes } from './server/casinoRoutes.ts';
 import {
   CountryHelper,
   CurrencyConverter,
@@ -22,14 +25,21 @@ import { DEFAULT_COUNTRY_LIMITS } from './src/data/seeder.ts';
 import {
   BetMode,
   ADMIN_STAFF_ROLES,
+  type BannerPlacement,
   type BetLeg,
   type BetRow,
   type BonusCampaign,
   type MatchRow,
+  type PromoBanner,
   type Selection,
   type StaffRole,
   type TronDepositSubmission,
+  BANNER_PLACEMENTS,
 } from './src/domain/types.ts';
+import {
+  isSafeBannerDestinationUrl,
+  isSafeBannerImageUrl,
+} from './src/utils/bannerUrls.ts';
 import {
   computeAdminInsights,
   createOtpForPhone,
@@ -2052,12 +2062,20 @@ function runAutoSettlementScan(bundle: Record<string, unknown>) {
 async function startServer() {
   const app = express();
   const server = http.createServer(app);
-  const crashRoom = new CrashRoomServer();
+  const crashRoom = new CrashRoomServer('aviator');
+  const jetxRoom = new CrashRoomServer('jetx');
 
   server.on('upgrade', (req, socket, head) => {
-    const pathname = (req.url || '').split('?')[0];
+    const rawUrl = req.url || '';
+    const pathname = rawUrl.split('?')[0];
     if (pathname === '/ws/crash') {
-      crashRoom.handleUpgrade(req, socket, head);
+      const url = new URL(rawUrl, 'http://localhost');
+      const room = url.searchParams.get('room');
+      if (room === 'jetx') {
+        jetxRoom.handleUpgrade(req, socket, head);
+      } else {
+        crashRoom.handleUpgrade(req, socket, head);
+      }
     }
   });
 
@@ -2088,7 +2106,7 @@ async function startServer() {
       ok: true,
       service: 'winpari-web',
       syncedUsers: Object.keys(st.userSnapshots).length,
-      crashPlayers: crashRoom.getSnapshot().connectedPlayers,
+      crashPlayers: crashRoom.getSnapshot().connectedPlayers + jetxRoom.getSnapshot().connectedPlayers,
       feeds: {
         pinnodds: Boolean(cleanEnvKey('PINNODDS_API_KEY')),
         moviodds: Boolean(cleanEnvKey('MOVIODDS_API_KEY')),
@@ -5909,6 +5927,466 @@ async function startServer() {
     res.json({ ok: true, matches: st.customMatches });
   });
 
+  // --- Banner Management (Admin CRUD, Secure Server File Storage & Public Live Retrieval) ---
+  const BANNER_UPLOADS_DIR = path.resolve(process.cwd(), 'data', 'banner-uploads');
+  const BANNER_FILE_RE = /^bnr-[a-f0-9]{16,32}\.(png|jpg|jpeg|webp)$/;
+  const BANNER_UPLOAD_PREFIX = '/api/banners/uploads/';
+  const VALID_BANNER_PLACEMENTS = new Set<string>(BANNER_PLACEMENTS.map((p) => p.id));
+  const MAX_BANNER_BYTES = 3 * 1024 * 1024; // 3 MB binary cap
+
+  let bannerFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleBannerFlush = () => {
+    if (bannerFlushTimer) return;
+    bannerFlushTimer = setTimeout(() => {
+      bannerFlushTimer = null;
+      saveServerState();
+    }, 5000);
+  };
+
+  const trackCooldown = new Map<string, number>();
+
+  const ensureBannerUploadsDir = () => {
+    if (!fs.existsSync(BANNER_UPLOADS_DIR)) {
+      fs.mkdirSync(BANNER_UPLOADS_DIR, { recursive: true, mode: 0o750 });
+    }
+  };
+
+  const detectImageMimeFromBytes = (buf: Buffer): { mime: string; ext: 'png' | 'jpg' | 'webp' } | null => {
+    if (buf.length < 12) return null;
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a
+    ) {
+      return { mime: 'image/png', ext: 'png' };
+    }
+    // JPEG: FF D8 FF
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+      return { mime: 'image/jpeg', ext: 'jpg' };
+    }
+    // WebP: RIFF....WEBP
+    if (
+      buf[0] === 0x52 &&
+      buf[1] === 0x49 &&
+      buf[2] === 0x46 &&
+      buf[3] === 0x46 &&
+      buf[8] === 0x57 &&
+      buf[9] === 0x45 &&
+      buf[10] === 0x42 &&
+      buf[11] === 0x50
+    ) {
+      return { mime: 'image/webp', ext: 'webp' };
+    }
+    return null;
+  };
+
+  const isBannerCurrentlyLive = (b: PromoBanner, nowMs: number): boolean => {
+    if (!b.is_active) return false;
+    if (b.start_at) {
+      const startMs = Date.parse(b.start_at);
+      if (Number.isFinite(startMs) && startMs > nowMs) return false;
+    }
+    if (b.expires_at) {
+      const endMs = Date.parse(b.expires_at);
+      if (Number.isFinite(endMs) && endMs <= nowMs) return false;
+    }
+    return true;
+  };
+
+  const parseOptionalIsoDate = (raw: unknown): { ok: true; value: string | null } | { ok: false; error: string } => {
+    if (raw === null || raw === undefined || String(raw).trim() === '') {
+      return { ok: true, value: null };
+    }
+    const str = String(raw).trim();
+    const ms = Date.parse(str);
+    if (!Number.isFinite(ms)) {
+      return { ok: false, error: 'Invalid date/time format' };
+    }
+    return { ok: true, value: new Date(ms).toISOString() };
+  };
+
+  const removeOrphanBannerUpload = (url: string | null | undefined, banners: PromoBanner[]) => {
+    if (!url || !url.startsWith(BANNER_UPLOAD_PREFIX)) return;
+    const filename = url.slice(BANNER_UPLOAD_PREFIX.length);
+    if (!BANNER_FILE_RE.test(filename)) return;
+    const stillUsed = banners.some((b) => b.image_url === url || b.mobile_image_url === url);
+    if (stillUsed) return;
+    const resolved = path.resolve(BANNER_UPLOADS_DIR, filename);
+    if (!resolved.startsWith(BANNER_UPLOADS_DIR + path.sep)) return;
+    try {
+      if (fs.existsSync(resolved)) fs.unlinkSync(resolved);
+    } catch {
+      // ignore cleanup failures
+    }
+  };
+
+  const sortAdminBanners = (list: PromoBanner[]): PromoBanner[] =>
+    [...list].sort((a, b) => {
+      if (a.placement !== b.placement) return a.placement.localeCompare(b.placement);
+      if (a.display_order !== b.display_order) return a.display_order - b.display_order;
+      return Date.parse(b.created_at) - Date.parse(a.created_at);
+    });
+
+  // Public: serve uploaded banner images with strict filename & path confinement
+  app.get('/api/banners/uploads/:filename', (req, res) => {
+    const filename = String(req.params.filename || '').trim();
+    if (!BANNER_FILE_RE.test(filename)) {
+      res.status(400).json({ ok: false, error: 'Invalid image filename' });
+      return;
+    }
+    const resolved = path.resolve(BANNER_UPLOADS_DIR, filename);
+    if (!resolved.startsWith(BANNER_UPLOADS_DIR + path.sep) || !fs.existsSync(resolved)) {
+      res.status(404).json({ ok: false, error: 'Banner image not found' });
+      return;
+    }
+    const ext = path.extname(filename).toLowerCase();
+    const mime =
+      ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    res.setHeader('Content-Type', mime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.sendFile(resolved);
+  });
+
+  // Public: retrieve ONLY active banners within start/expiry window
+  app.get('/api/banners', (req, res) => {
+    const st = loadServerState();
+    const nowMs = Date.now();
+    const placementRaw = String(req.query.placement || '').trim().toLowerCase();
+    const filterPlacement = placementRaw && VALID_BANNER_PLACEMENTS.has(placementRaw)
+      ? (placementRaw as BannerPlacement)
+      : null;
+
+    if (placementRaw && !filterPlacement) {
+      res.json({ ok: true, banners: [] });
+      return;
+    }
+
+    const banners = (st.banners || [])
+      .filter((b) => isBannerCurrentlyLive(b, nowMs))
+      .filter((b) => !filterPlacement || b.placement === filterPlacement)
+      .sort((a, b) => {
+        if (a.display_order !== b.display_order) return a.display_order - b.display_order;
+        return Date.parse(b.created_at) - Date.parse(a.created_at);
+      });
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, banners });
+  });
+
+  // Public: track banner impression or click (rate-limited, non-blocking persist)
+  app.post('/api/banners/:id/track', (req, res) => {
+    const st = loadServerState();
+    const banner = (st.banners || []).find((b) => b.id === req.params.id);
+    if (!banner || !isBannerCurrentlyLive(banner, Date.now())) {
+      res.status(404).json({ ok: false, error: 'Banner not found or inactive' });
+      return;
+    }
+    const event = String((req.body as Record<string, unknown> | undefined)?.event || '').trim().toLowerCase();
+    if (event !== 'impression' && event !== 'click') {
+      res.status(400).json({ ok: false, error: 'Invalid tracking event' });
+      return;
+    }
+    const ip = req.ip || 'unknown';
+    const key = `${ip}:${banner.id}:${event}`;
+    const now = Date.now();
+    const cooldownMs = event === 'impression' ? 30_000 : 2_000;
+    const prev = trackCooldown.get(key) ?? 0;
+    if (now - prev >= cooldownMs) {
+      trackCooldown.set(key, now);
+      if (trackCooldown.size > 5000) {
+        for (const [k, ts] of trackCooldown.entries()) {
+          if (now - ts > 60_000) trackCooldown.delete(k);
+        }
+      }
+      if (event === 'impression') {
+        banner.impressions = (Number(banner.impressions) || 0) + 1;
+      } else {
+        banner.clicks = (Number(banner.clicks) || 0) + 1;
+      }
+      scheduleBannerFlush();
+    }
+    res.json({ ok: true });
+  });
+
+  // Admin: list all banners (active, inactive, scheduled, expired)
+  app.get('/api/admin/banners', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    res.json({ ok: true, banners: sortAdminBanners(ctx.st.banners || []) });
+  });
+
+  // Admin: secure image upload stored on server disk (PNG/JPG/WebP, magic-byte verified, <= 3 MB)
+  app.post('/api/admin/banners/upload', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawDataUrl = String(body.dataUrl || '').trim();
+    const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(rawDataUrl);
+    if (!match) {
+      res.status(400).json({ ok: false, error: 'Only PNG, JPG, or WebP images are supported.' });
+      return;
+    }
+    const base64Clean = match[2].replace(/\s+/g, '');
+    let buf: Buffer;
+    try {
+      buf = Buffer.from(base64Clean, 'base64');
+    } catch {
+      res.status(400).json({ ok: false, error: 'Invalid base64 image payload.' });
+      return;
+    }
+    if (buf.length === 0) {
+      res.status(400).json({ ok: false, error: 'Uploaded image is empty.' });
+      return;
+    }
+    if (buf.length > MAX_BANNER_BYTES) {
+      res.status(413).json({ ok: false, error: 'Image is too large. Maximum allowed size is 3 MB.' });
+      return;
+    }
+    const detected = detectImageMimeFromBytes(buf);
+    if (!detected) {
+      res.status(400).json({ ok: false, error: 'File contents do not match a valid PNG, JPG, or WebP image.' });
+      return;
+    }
+
+    ensureBannerUploadsDir();
+    const filename = `bnr-${crypto.randomBytes(12).toString('hex')}.${detected.ext}`;
+    const resolved = path.resolve(BANNER_UPLOADS_DIR, filename);
+    if (!resolved.startsWith(BANNER_UPLOADS_DIR + path.sep)) {
+      res.status(400).json({ ok: false, error: 'Invalid upload destination.' });
+      return;
+    }
+    try {
+      fs.writeFileSync(resolved, buf, { mode: 0o640 });
+    } catch {
+      res.status(500).json({ ok: false, error: 'Failed to store image on server.' });
+      return;
+    }
+
+    const url = `${BANNER_UPLOAD_PREFIX}${filename}`;
+    recordAdminAudit(ctx.st, ctx.auth.phone, ctx.roles, 'BANNER_UPLOAD', filename, `${detected.mime} · ${buf.length}B`);
+    saveServerState();
+    res.status(201).json({ ok: true, url, mime: detected.mime, sizeBytes: buf.length });
+  });
+
+  const validateBannerPayload = (body: Record<string, unknown>, existing?: PromoBanner) => {
+    const title = String(body.title ?? existing?.title ?? '').trim().slice(0, 120);
+    if (!title) return { ok: false as const, error: 'Banner title is required.' };
+
+    const description = String(body.description ?? existing?.description ?? '').trim().slice(0, 260);
+    const imageUrl = String(body.image_url ?? body.imageUrl ?? existing?.image_url ?? '').trim();
+    if (!isSafeBannerImageUrl(imageUrl)) {
+      return { ok: false as const, error: 'Enter a valid desktop image URL (https://, http://, or uploaded path).' };
+    }
+
+    const rawMobile = body.mobile_image_url !== undefined ? body.mobile_image_url : body.mobileImageUrl;
+    const mobileImageUrl =
+      rawMobile === undefined
+        ? (existing?.mobile_image_url ?? null)
+        : String(rawMobile || '').trim() || null;
+    if (mobileImageUrl && !isSafeBannerImageUrl(mobileImageUrl)) {
+      return { ok: false as const, error: 'Enter a valid mobile image URL (https://, http://, or uploaded path).' };
+    }
+
+    const rawDest = body.destination_url !== undefined ? body.destination_url : body.destinationUrl;
+    const destinationUrl =
+      rawDest === undefined ? (existing?.destination_url ?? '') : String(rawDest || '').trim();
+    if (destinationUrl && !isSafeBannerDestinationUrl(destinationUrl)) {
+      return { ok: false as const, error: 'Destination URL must be a valid internal route or https:// / http:// link.' };
+    }
+
+    const placementRaw = String(body.placement ?? existing?.placement ?? 'homepage').trim().toLowerCase();
+    if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
+      return { ok: false as const, error: 'Select a valid display location.' };
+    }
+
+    const rawOrder = body.display_order !== undefined ? body.display_order : body.displayOrder;
+    const displayOrder =
+      rawOrder === undefined
+        ? (existing?.display_order ?? 1)
+        : Math.max(0, Math.min(9999, Math.round(Number(rawOrder) || 0)));
+
+    const rawActive = body.is_active !== undefined ? body.is_active : body.isActive;
+    const isActive = rawActive === undefined ? (existing?.is_active ?? true) : Boolean(rawActive);
+
+    const startParsed = parseOptionalIsoDate(body.start_at !== undefined ? body.start_at : body.startAt !== undefined ? body.startAt : existing?.start_at);
+    if (!startParsed.ok) return { ok: false as const, error: `Start date: ${startParsed.error}` };
+
+    const expiresParsed = parseOptionalIsoDate(body.expires_at !== undefined ? body.expires_at : body.expiresAt !== undefined ? body.expiresAt : existing?.expires_at);
+    if (!expiresParsed.ok) return { ok: false as const, error: `Expiry date: ${expiresParsed.error}` };
+
+    if (startParsed.value && expiresParsed.value && Date.parse(expiresParsed.value) <= Date.parse(startParsed.value)) {
+      return { ok: false as const, error: 'Expiry date must be after the start date.' };
+    }
+
+    return {
+      ok: true as const,
+      data: {
+        title,
+        description,
+        image_url: imageUrl,
+        mobile_image_url: mobileImageUrl,
+        destination_url: destinationUrl,
+        placement: placementRaw as BannerPlacement,
+        display_order: displayOrder,
+        is_active: isActive,
+        start_at: startParsed.value,
+        expires_at: expiresParsed.value,
+      },
+    };
+  };
+
+  // Admin: create banner
+  app.post('/api/admin/banners', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    const parsed = validateBannerPayload((req.body || {}) as Record<string, unknown>);
+    if (!parsed.ok) {
+      res.status(400).json({ ok: false, error: parsed.error });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const banner: PromoBanner = {
+      id: `bnr-${crypto.randomBytes(6).toString('hex')}`,
+      ...parsed.data,
+      impressions: 0,
+      clicks: 0,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    if (!Array.isArray(ctx.st.banners)) ctx.st.banners = [];
+    ctx.st.banners.push(banner);
+    recordAdminAudit(
+      ctx.st,
+      ctx.auth.phone,
+      ctx.roles,
+      'BANNER_CREATE',
+      banner.id,
+      `${banner.placement} · ${banner.title}`
+    );
+    saveServerState();
+    res.status(201).json({ ok: true, banner, banners: sortAdminBanners(ctx.st.banners) });
+  });
+
+  // Admin: update banner
+  app.put('/api/admin/banners/:id', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    if (!Array.isArray(ctx.st.banners)) ctx.st.banners = [];
+    const idx = ctx.st.banners.findIndex((b) => b.id === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: 'Banner not found' });
+      return;
+    }
+    const existing = ctx.st.banners[idx];
+    const parsed = validateBannerPayload((req.body || {}) as Record<string, unknown>, existing);
+    if (!parsed.ok) {
+      res.status(400).json({ ok: false, error: parsed.error });
+      return;
+    }
+    const updated: PromoBanner = {
+      ...existing,
+      ...parsed.data,
+      updated_at: new Date().toISOString(),
+    };
+    ctx.st.banners[idx] = updated;
+    if (existing.image_url !== updated.image_url) {
+      removeOrphanBannerUpload(existing.image_url, ctx.st.banners);
+    }
+    if (existing.mobile_image_url && existing.mobile_image_url !== updated.mobile_image_url) {
+      removeOrphanBannerUpload(existing.mobile_image_url, ctx.st.banners);
+    }
+    recordAdminAudit(
+      ctx.st,
+      ctx.auth.phone,
+      ctx.roles,
+      'BANNER_UPDATE',
+      updated.id,
+      `${updated.placement} · ${updated.title} · active=${updated.is_active}`
+    );
+    saveServerState();
+    res.json({ ok: true, banner: updated, banners: sortAdminBanners(ctx.st.banners) });
+  });
+
+  // Admin: quick activate/deactivate toggle
+  app.patch('/api/admin/banners/:id/toggle', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    if (!Array.isArray(ctx.st.banners)) ctx.st.banners = [];
+    const banner = ctx.st.banners.find((b) => b.id === req.params.id);
+    if (!banner) {
+      res.status(404).json({ ok: false, error: 'Banner not found' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    banner.is_active = body.is_active !== undefined ? Boolean(body.is_active) : !banner.is_active;
+    banner.updated_at = new Date().toISOString();
+    recordAdminAudit(
+      ctx.st,
+      ctx.auth.phone,
+      ctx.roles,
+      'BANNER_TOGGLE',
+      banner.id,
+      `${banner.title} · active=${banner.is_active}`
+    );
+    saveServerState();
+    res.json({ ok: true, banner, banners: sortAdminBanners(ctx.st.banners) });
+  });
+
+  // Admin: delete banner & remove unused local upload files
+  app.delete('/api/admin/banners/:id', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    if (!Array.isArray(ctx.st.banners)) ctx.st.banners = [];
+    const idx = ctx.st.banners.findIndex((b) => b.id === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: 'Banner not found' });
+      return;
+    }
+    const [removed] = ctx.st.banners.splice(idx, 1);
+    removeOrphanBannerUpload(removed.image_url, ctx.st.banners);
+    removeOrphanBannerUpload(removed.mobile_image_url, ctx.st.banners);
+    recordAdminAudit(
+      ctx.st,
+      ctx.auth.phone,
+      ctx.roles,
+      'BANNER_DELETE',
+      removed.id,
+      `${removed.placement} · ${removed.title}`
+    );
+    saveServerState();
+    res.json({ ok: true, banners: sortAdminBanners(ctx.st.banners) });
+  });
+
+  registerAgentDepositRoutes(app, {
+    getBearerAuth,
+    requireStaffRoles,
+    recordAdminAudit,
+    bumpUserServerVersion,
+    creditCompletedPaymentIntent: (st, intent, description, notifTitle) =>
+      creditCompletedPaymentIntent(st, intent as unknown as typeof st.paymentIntents[number], description, notifTitle),
+  });
+
+  registerCashoutAndWalletRoutes(app, {
+    getBearerAuth,
+    requireStaffRoles,
+    recordAdminAudit,
+    bumpUserServerVersion,
+    fetchSportsbookBundle,
+  });
+
+  registerCasinoRoutes(app, {
+    getBearerAuth,
+    requireStaffRoles,
+    recordAdminAudit,
+  });
+
   app.use('/api', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API endpoint not found' });
   });
@@ -5933,7 +6411,7 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true, allowedHosts: true, hmr: false },
+      server: { middlewareMode: true, allowedHosts: true, hmr: false, ws: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);

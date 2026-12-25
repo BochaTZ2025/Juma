@@ -76,7 +76,7 @@ export const WinpariIconMark: React.FC<{ className?: string }> = ({ className = 
   const gradId = `wp-mark-${useId().replace(/:/g, '')}`;
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-xl border border-[#10e682]/30 bg-[#0b0c0d] ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-xl border border-[#00D982]/30 bg-[#080D0B] ${className}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 64 64" fill="none" className="h-[72%] w-[72%]">

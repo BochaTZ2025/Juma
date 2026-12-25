@@ -5,6 +5,29 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   plugins: [
+    {
+      name: 'winpari-disable-hmr-ws-client',
+      apply: 'serve',
+      enforce: 'post',
+      transform(code, id) {
+        if (id.includes('vite/dist/client/client.mjs')) {
+          return code
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR WebSocket disabled in this environment */'
+            )
+            .replace(
+              'throw new Error("send was called before connect");',
+              'return;'
+            )
+            .replace(
+              'throw new Error("invoke was called before connect");',
+              'return undefined;'
+            );
+        }
+        return null;
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({
@@ -71,5 +94,6 @@ export default defineConfig({
     port: 3000,
     allowedHosts: true,
     hmr: false,
+    ws: false,
   },
 });

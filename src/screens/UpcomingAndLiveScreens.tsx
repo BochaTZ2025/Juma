@@ -9,6 +9,7 @@ import {
   LeagueGroupedMatchList,
   MatchSkeletonList,
 } from '../components/MatchComponents';
+import { BannerCarousel } from '../components/BannerCarousel';
 import { Footer } from '../components/Footer';
 
 export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: string }> = ({
@@ -66,6 +67,8 @@ export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: s
         </h1>
       </div>
 
+      <BannerCarousel placement="sports" />
+
       {selectedLeagueFilter && (
         <div className="flex items-center justify-between rounded-xl border border-[var(--wp-primary)] bg-[var(--wp-primary)]/15 px-3 py-2 text-xs font-bold">
           <span className="inline-flex items-center gap-1.5">
@@ -93,10 +96,10 @@ export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: s
               setSelectedLeagueFilter(null);
               setSport(s.id);
             }}
-            className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-extrabold ${
+            className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
               sport === s.id && !selectedLeagueFilter
-                ? 'bg-[var(--wp-primary)] text-white'
-                : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)]'
+                ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:border-[var(--wp-primary)]/35 hover:text-[var(--wp-text)]'
             }`}
           >
             {s.id === 'all' ? s.label : `${s.icon} ${s.label}`}
@@ -118,9 +121,9 @@ export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: s
             key={w.id}
             type="button"
             onClick={() => setWindowKey(w.id)}
-            className={`h-9 shrink-0 rounded-lg px-3.5 text-xs font-bold transition ${
+            className={`h-9 shrink-0 whitespace-nowrap rounded-lg px-3.5 text-xs font-bold transition ${
               windowKey === w.id
-                ? 'bg-[var(--wp-gold)] text-[#2D1B06]'
+                ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                 : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
             }`}
           >
@@ -163,9 +166,9 @@ export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: s
             key={String(o.val)}
             type="button"
             onClick={() => setMaxOdds(o.val)}
-            className={`h-9 shrink-0 rounded-lg px-3.5 text-xs font-bold transition ${
+            className={`h-9 shrink-0 whitespace-nowrap rounded-lg px-3.5 text-xs font-bold transition ${
               maxOdds === o.val
-                ? 'bg-[var(--wp-primary)] text-white'
+                ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                 : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
             }`}
           >
@@ -243,6 +246,8 @@ export const LiveScreen: React.FC = () => {
           Live In-Play ({liveList.length})
         </h1>
       </div>
+
+      <BannerCarousel placement="live" />
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {SPORTS_CATALOG.map((s) => (
@@ -451,17 +456,22 @@ export const SearchScreen: React.FC = () => {
 
   return (
     <div className="space-y-3 px-3 pt-3 lg:px-0 lg:pt-0">
-      <div className="flex items-center gap-2 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2.5">
-        <Search className="h-4 w-4 text-[var(--wp-muted)]" />
+      <div className="wp-card flex items-center gap-2.5 px-3.5 py-2.5 focus-within:border-[var(--wp-primary)]">
+        <Search className="h-4.5 w-4.5 shrink-0 text-[var(--wp-primary)]" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={sw ? 'Andika jina la timu, ligi au nchi…' : 'Type team, league or country…'}
-          className="w-full bg-transparent text-sm focus:outline-none"
+          className="w-full bg-transparent text-sm text-[var(--wp-text)] placeholder-[var(--wp-muted)] focus:outline-none"
         />
         {searchQuery && (
-          <button type="button" onClick={() => setSearchQuery('')} className="text-[var(--wp-muted)]">
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            className="rounded-lg p-1 text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
+            aria-label="Clear search"
+          >
             <X className="h-4 w-4" />
           </button>
         )}

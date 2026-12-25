@@ -19,7 +19,7 @@
     };
   }
 
-  // Purge any legacy demo wallet caches so no fake credits ever appear
+  // Purge legacy browser-only demo wallet caches so no fake credits ever appear
   try {
     localStorage.removeItem('winpari_casino_wallet_v1');
     localStorage.removeItem('aviator_tzs_balance_v1');
@@ -37,8 +37,21 @@
     synced: false,
   };
 
+  var audioPrefs = {
+    masterEnabled: true,
+    musicEnabled: false,
+    sfxEnabled: true,
+    notificationsEnabled: true,
+    masterVolume: 0.72,
+    musicVolume: 0.35,
+    sfxVolume: 0.82,
+    muted: false,
+  };
+
   var listeners = [];
+  var audioListeners = [];
   var pendingTx = {};
+  var activeRoundIds = {}; // gameId -> roundId issued by server
   var txSeq = 0;
 
   function notify() {
@@ -51,14 +64,31 @@
     }
   }
 
+  function notifyAudio() {
+    for (var i = 0; i < audioListeners.length; i++) {
+      try {
+        audioListeners[i](Object.assign({}, audioPrefs));
+      } catch (e) {
+        // ignore
+      }
+    }
+  }
+
   function postToParent(payload) {
     try {
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage(payload, '*');
+        window.parent.postMessage(payload, window.location.origin);
         return true;
       }
     } catch (e) {
-      // ignore
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(payload, '*');
+          return true;
+        }
+      } catch (err2) {
+        // ignore
+      }
     }
     return false;
   }
@@ -82,9 +112,9 @@
         el.style.border = '1px solid rgba(248, 113, 113, 0.7)';
         el.style.color = '#fee2e2';
       } else {
-        el.style.background = 'rgba(15, 23, 42, 0.96)';
-        el.style.border = '1px solid rgba(251, 191, 36, 0.65)';
-        el.style.color = '#fef3c7';
+        el.style.background = 'rgba(16, 25, 20, 0.96)';
+        el.style.border = '1px solid rgba(0, 217, 130, 0.65)';
+        el.style.color = '#dcfce7';
       }
       el.style.opacity = '1';
       clearTimeout(el._t);
@@ -96,7 +126,52 @@
     }
   }
 
+  // Forward audio gain/mute scaling cleanly inside HTML5 game iframes
+  window.WinPariAudio = {
+    getPrefs: function () {
+      return Object.assign({}, audioPrefs);
+    },
+    isSfxActive: function () {
+      return Boolean(audioPrefs.masterEnabled && !audioPrefs.muted && audioPrefs.sfxEnabled);
+    },
+    getSfxGain: function (baseGain) {
+      if (!audioPrefs.masterEnabled || audioPrefs.muted || !audioPrefs.sfxEnabled) return 0;
+      return Math.max(0, Math.min(1, (Number(baseGain) || 0.12) * audioPrefs.masterVolume * audioPrefs.sfxVolume));
+    },
+    onPrefs: function (cb) {
+      if (typeof cb === 'function') {
+        audioListeners.push(cb);
+        cb(Object.assign({}, audioPrefs));
+      }
+    },
+    play: function (effect, opts) {
+      if (!window.WinPariAudio.isSfxActive()) return;
+      postToParent({ type: 'winpari-audio-effect', effect: effect, opts: opts || {} });
+    },
+    startLoop: function (loopId) {
+      postToParent({ type: 'winpari-audio-loop', action: 'start', loopId: loopId });
+    },
+    loopIntensity: function (loopId, intensity) {
+      postToParent({ type: 'winpari-audio-loop', action: 'intensity', loopId: loopId, intensity: intensity });
+    },
+    stopLoop: function (loopId) {
+      postToParent({ type: 'winpari-audio-loop', action: 'stop', loopId: loopId });
+    },
+    stopAll: function () {
+      postToParent({ type: 'winpari-audio-loop', action: 'stopAll' });
+    },
+  };
+
+  // Stop loops cleanly when iframe unloads or hides
+  window.addEventListener('pagehide', function () {
+    window.WinPariAudio.stopAll();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) window.WinPariAudio.stopAll();
+  });
+
   window.addEventListener('message', function (ev) {
+    if (ev.source !== window.parent) return;
     var d = ev && ev.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'winpari-wallet-sync') {
@@ -107,6 +182,12 @@
       if (Number(d.maxBet) > 0) state.maxBet = Number(d.maxBet);
       state.synced = true;
       notify();
+    } else if (d.type === 'winpari-audio-prefs' && d.prefs) {
+      audioPrefs = Object.assign({}, audioPrefs, d.prefs);
+      notifyAudio();
+    } else if (d.type === 'winpari-sound') {
+      audioPrefs.masterEnabled = Boolean(d.enabled);
+      notifyAudio();
     } else if (d.type === 'winpari-tx-reply' && d.txId && pendingTx[d.txId]) {
       var entry = pendingTx[d.txId];
       delete pendingTx[d.txId];
@@ -117,10 +198,15 @@
       if (d.currency) state.currency = String(d.currency);
       if (typeof d.signedIn === 'boolean') state.signedIn = d.signedIn;
       state.synced = true;
+      if (d.roundId && entry.gameId) {
+        activeRoundIds[entry.gameId] = d.roundId;
+      }
       notify();
       entry.resolve({
         ok: Boolean(d.ok),
         balance: state.balance,
+        roundId: d.roundId || null,
+        serverResult: d.serverResult || null,
         error: d.error || '',
       });
     }
@@ -136,19 +222,24 @@
         });
         return;
       }
-      var txId = 'tx-' + Date.now() + '-' + ++txSeq;
+      var txId = 'tx-' + Date.now() + '-' + ++txSeq + '-' + Math.random().toString(36).slice(2, 6);
       var timer = setTimeout(function () {
         if (pendingTx[txId]) {
           delete pendingTx[txId];
           resolve({
             ok: false,
             balance: state.balance,
-            error: 'Account sync timed out. Please try again.',
+            error: 'Server sync timed out. Please try again.',
           });
         }
-      }, 4000);
-      pendingTx[txId] = { resolve: resolve, timer: timer };
-      postToParent(Object.assign({ type: 'winpari-tx', txId: txId, action: action }, payload || {}));
+      }, 8000);
+      pendingTx[txId] = { resolve: resolve, timer: timer, gameId: payload && payload.gameId };
+      postToParent(
+        Object.assign(
+          { type: 'winpari-tx', txId: txId, action: action, idempotencyKey: txId },
+          payload || {}
+        )
+      );
     });
   }
 
@@ -208,17 +299,21 @@
       });
     },
     refund: function (gameId, gameName, amount) {
-      var amt = Math.round((Number(amount) || 0) * 100) / 100;
-      if (!(amt > 0)) return Promise.resolve({ ok: true, balance: state.balance });
-      return sendTx('refund', { gameId: gameId, gameName: gameName, amount: amt });
+      var roundId = activeRoundIds[gameId] || null;
+      delete activeRoundIds[gameId];
+      return sendTx('refund', { gameId: gameId, gameName: gameName, amount: Number(amount) || 0, roundId: roundId });
     },
     settle: function (gameId, gameName, stake, payout, outcome, summary) {
+      var roundId = activeRoundIds[gameId] || null;
+      delete activeRoundIds[gameId];
+      // Note: parent & server IGNORE client-provided payout/outcome and settle strictly using server RNG/state
       return sendTx('settle', {
         gameId: gameId,
         gameName: gameName,
+        roundId: roundId,
         stake: Number(stake) || 0,
-        payout: Number(payout) || 0,
-        outcome: outcome || (Number(payout) > 0 ? 'win' : 'loss'),
+        claimedPayout: Number(payout) || 0,
+        claimedOutcome: outcome || 'loss',
         summary: summary || gameName,
       });
     },

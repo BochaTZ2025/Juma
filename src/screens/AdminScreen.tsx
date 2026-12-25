@@ -11,6 +11,7 @@ import {
   CreditCard,
   Gift,
   Globe,
+  Image as ImageIcon,
   Megaphone,
   MessageSquare,
   Receipt,
@@ -26,7 +27,11 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
+import { AdminAgentDepositManager } from '../components/AdminAgentDepositManager';
+import { AdminBannerManager } from '../components/AdminBannerManager';
+import { AdminCasinoManager } from '../components/AdminCasinoManager';
 import { AdminMatchManager } from '../components/AdminMatchManager';
+import { AdminMonitoringPanel } from '../components/AdminMonitoringPanel';
 import { AdminTronManager } from '../components/AdminTronManager';
 import { AdminSupportInbox, type SupportChatTicket } from '../components/ProfessionalSupportChat';
 import { TronMark } from '../components/TronDepositPanel';
@@ -53,7 +58,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { safeReadJson, safeReadJsonOrNull } from '../utils/safeFetch';
 
-type AdminTabId = 'overview' | 'tron' | 'users' | 'betslips' | 'matches' | 'promos' | 'support' | 'platform';
+type AdminTabId = 'overview' | 'monitoring' | 'payment_agents' | 'tron' | 'users' | 'betslips' | 'matches' | 'promos' | 'banners' | 'casino' | 'support' | 'platform';
 
 interface AdminAllBetRow {
   id: string;
@@ -559,6 +564,8 @@ export const AdminScreen: React.FC = () => {
   const [ticketReplies, setTicketReplies] = useState<Record<string, string>>({});
   const [pendingTronCount, setPendingTronCount] = useState(0);
   const [pendingTronUsd, setPendingTronUsd] = useState(0);
+  const [pendingAgentCount, setPendingAgentCount] = useState(0);
+  const [pendingAgentUsd, setPendingAgentUsd] = useState(0);
 
   const authHeaders = useCallback((): Record<string, string> => {
     const token = readServerToken();
@@ -587,7 +594,7 @@ export const AdminScreen: React.FC = () => {
   const loadAdminServerData = useCallback(async () => {
     try {
       const headers = authHeaders();
-      const [insRes, usrRes, depRes, kycRes, feedRes, promoRes, jpRes, tktRes, betsRes, tronRes] = await Promise.all([
+      const [insRes, usrRes, depRes, kycRes, feedRes, promoRes, jpRes, tktRes, betsRes, tronRes, agentRes] = await Promise.all([
         fetch('/api/admin/insights', { headers }),
         fetch('/api/admin/users', { headers }),
         fetch('/api/admin/deposits', { headers }),
@@ -598,6 +605,7 @@ export const AdminScreen: React.FC = () => {
         fetch('/api/support/tickets?all=1', { headers }),
         fetch('/api/admin/bets?limit=500', { headers }),
         fetch('/api/admin/tron', { headers }),
+        fetch('/api/admin/payment-agents', { headers }),
       ]);
 
       if (insRes.ok) {
@@ -699,6 +707,12 @@ export const AdminScreen: React.FC = () => {
         const trData = await safeReadJson<{ summary?: { pendingCount?: number; pendingUsd?: number } }>(tronRes);
         setPendingTronCount(Number(trData.summary?.pendingCount || 0));
         setPendingTronUsd(Number(trData.summary?.pendingUsd || 0));
+      }
+
+      if (agentRes.ok) {
+        const agData = await safeReadJson<{ summary?: { pendingCount?: number; pendingUsd?: number } }>(agentRes);
+        setPendingAgentCount(Number(agData.summary?.pendingCount || 0));
+        setPendingAgentUsd(Number(agData.summary?.pendingUsd || 0));
       }
     } catch {
       // ignore offline
@@ -1329,6 +1343,7 @@ export const AdminScreen: React.FC = () => {
       title: 'Operations',
       items: [
         { id: 'overview', label: 'Overview & Deposits', icon: <Coins className="h-4 w-4" /> },
+        { id: 'payment_agents', label: 'Country Agents', icon: <UserCheck className="h-4 w-4" />, badge: pendingAgentCount },
         { id: 'tron', label: 'TRON (TRC-20)', icon: <TronMark className="h-4 w-4" />, badge: pendingTronCount },
         { id: 'users', label: 'Users & RBAC', icon: <Users className="h-4 w-4" />, badge: serverUsers.length || undefined },
         { id: 'betslips', label: 'Betslips', icon: <Receipt className="h-4 w-4" /> },
@@ -1339,12 +1354,15 @@ export const AdminScreen: React.FC = () => {
       items: [
         { id: 'matches', label: 'Matches & Odds', icon: <Activity className="h-4 w-4" /> },
         { id: 'promos', label: 'Promos & Jackpot', icon: <Trophy className="h-4 w-4" /> },
+        { id: 'banners', label: 'Banner Management', icon: <ImageIcon className="h-4 w-4" /> },
+        { id: 'casino', label: 'Casino Management', icon: <Coins className="h-4 w-4" /> },
       ],
     },
     {
       title: 'Support & System',
       items: [
         { id: 'support', label: 'Support Inbox', icon: <MessageSquare className="h-4 w-4" />, badge: openTicketsCount },
+        { id: 'monitoring', label: 'Monitoring & Recovery', icon: <ShieldAlert className="h-4 w-4" /> },
         { id: 'platform', label: 'Platform Settings', icon: <Wrench className="h-4 w-4" /> },
       ],
     },
@@ -1392,7 +1410,7 @@ export const AdminScreen: React.FC = () => {
     <div className="mx-auto max-w-[1440px] px-3 py-5 pb-24 sm:px-5">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         {/* Desktop Executive Sidebar */}
-        <aside className="hidden w-60 shrink-0 flex-col gap-5 rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3.5 lg:sticky lg:top-20 lg:flex">
+        <aside className="wp-card hidden w-60 shrink-0 flex-col gap-5 rounded-2xl p-3.5 lg:sticky lg:top-20 lg:flex">
           <div className="border-b border-[var(--wp-border)] px-2 pb-3">
             <div className="text-sm font-bold tracking-tight text-[var(--wp-text)]">Admin Console</div>
             <div className="mt-0.5 text-[11px] text-[var(--wp-muted)]">
@@ -1407,6 +1425,7 @@ export const AdminScreen: React.FC = () => {
                 {group.items.map((item) => {
                   const isActive = activeTab === item.id;
                   const isAlertBadge =
+                    (item.id === 'payment_agents' && pendingAgentCount > 0) ||
                     (item.id === 'tron' && pendingTronCount > 0) ||
                     (item.id === 'support' && openTicketsCount > 0);
                   return (
@@ -1481,7 +1500,7 @@ export const AdminScreen: React.FC = () => {
                 onClick={() => setActiveTab(t.id)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap transition ${
                   activeTab === t.id
-                    ? 'bg-[var(--wp-primary)] text-white'
+                    ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                     : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)]'
                 }`}
               >
@@ -1494,12 +1513,44 @@ export const AdminScreen: React.FC = () => {
             ))}
           </div>
 
+          {/* ==================== TAB: MONITORING & RECOVERY ==================== */}
+          {activeTab === 'monitoring' && (
+            <AdminMonitoringPanel authHeaders={authHeaders} onToast={showToast} />
+          )}
+
+          {/* ==================== TAB: COUNTRY PAYMENT AGENTS ==================== */}
+          {activeTab === 'payment_agents' && (
+            <AdminAgentDepositManager
+              authHeaders={authHeaders}
+              onToast={showToast}
+              onDataChanged={() => void loadAdminServerData()}
+            />
+          )}
+
           {/* ==================== TAB: TRON (TRC-20) ==================== */}
           {activeTab === 'tron' && (
             <AdminTronManager
               authHeaders={authHeaders}
               onToast={showToast}
               onDataChanged={() => void loadAdminServerData()}
+            />
+          )}
+
+          {/* ==================== TAB: BANNER MANAGEMENT ==================== */}
+          {activeTab === 'banners' && (
+            <AdminBannerManager
+              authHeaders={authHeaders}
+              canManage={superAdmin || actorRoles.includes('admin')}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ==================== TAB: CASINO MANAGEMENT ==================== */}
+          {activeTab === 'casino' && (
+            <AdminCasinoManager
+              authHeaders={authHeaders}
+              canManage={superAdmin || actorRoles.includes('admin')}
+              onToast={showToast}
             />
           )}
 
@@ -1518,6 +1569,25 @@ export const AdminScreen: React.FC = () => {
           {/* ==================== TAB 1: OVERVIEW & DEPOSITS ==================== */}
           {activeTab === 'overview' && (
             <div className="space-y-4">
+              {pendingAgentCount > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--wp-primary)]/40 bg-[var(--wp-primary)]/10 px-4 py-3 text-xs">
+                  <div className="flex items-center gap-2.5 text-[var(--wp-text)]">
+                    <UserCheck className="h-4 w-4 shrink-0 text-[var(--wp-primary)]" />
+                    <span>
+                      <strong className="tabular-nums">{pendingAgentCount}</strong> country agent deposit screenshot
+                      {pendingAgentCount === 1 ? '' : 's'} waiting for review (
+                      <strong className="tabular-nums">${pendingAgentUsd.toFixed(2)}</strong> USD).
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('payment_agents')}
+                    className="wp-btn-primary rounded-lg px-3.5 py-1.5 text-xs whitespace-nowrap"
+                  >
+                    Review Proofs
+                  </button>
+                </div>
+              )}
               {pendingTronCount > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs">
                   <div className="flex items-center gap-2.5 text-amber-200">
@@ -1531,7 +1601,7 @@ export const AdminScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveTab('tron')}
-                    className="rounded-lg bg-[var(--wp-primary)] px-3.5 py-1.5 text-xs font-bold text-white hover:brightness-110 whitespace-nowrap"
+                    className="wp-btn-primary rounded-lg px-3.5 py-1.5 text-xs whitespace-nowrap"
                   >
                     Review Proofs
                   </button>
@@ -1553,9 +1623,9 @@ export const AdminScreen: React.FC = () => {
                 v: MoneyFormatter.money(insights ? insights.totalLiabilityUsd : baseStakedUsd, 'USD'),
               },
             ].map((card) => (
-              <div key={card.k} className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-                <div className="text-[11px] text-[var(--wp-muted)]">{card.k}</div>
-                <div className="mt-1 text-sm font-black">{card.v}</div>
+              <div key={card.k} className="wp-card rounded-2xl p-4">
+                <div className="text-[11px] font-medium text-[var(--wp-muted)]">{card.k}</div>
+                <div className="wp-tabular mt-1 text-sm font-black text-[var(--wp-text)]">{card.v}</div>
               </div>
             ))}
           </div>
@@ -1596,7 +1666,7 @@ export const AdminScreen: React.FC = () => {
                   onClick={() => setAdjType('credit')}
                   className={`rounded-lg py-2 text-xs font-black ${
                     adjType === 'credit'
-                      ? 'bg-[#16A34A] text-white'
+                      ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                       : 'border border-[var(--wp-border)] bg-[var(--wp-bg)] text-[var(--wp-muted)]'
                   }`}
                 >
@@ -1644,7 +1714,7 @@ export const AdminScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={!canFinance || userActionBusy || serverUsers.length === 0}
-                className="rounded-lg bg-[#EAB308] px-4 py-1.5 text-xs font-black text-[#2D1B06] hover:bg-yellow-400 disabled:opacity-45"
+                className="wp-btn-primary rounded-lg px-4 py-1.5 text-xs disabled:opacity-45"
               >
                 {adjType === 'credit' ? 'Credit Balance' : 'Debit Balance'}
               </button>
@@ -1652,8 +1722,8 @@ export const AdminScreen: React.FC = () => {
           </form>
 
           {/* Unified USD Base Treasury Summary */}
-          <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-black text-[#22C55E]">
+          <div className="rounded-2xl border border-[var(--wp-primary)]/30 bg-[var(--wp-primary)]/10 p-4 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-black text-[var(--wp-primary)]">
               <Coins className="h-4 w-4" />
               Global Treasury Summary (Unified USD Base)
             </div>
@@ -1703,7 +1773,7 @@ export const AdminScreen: React.FC = () => {
                   onClick={() => setDepositViewMode('intents')}
                   className={`rounded-lg px-3 py-1 text-xs font-black ${
                     depositViewMode === 'intents'
-                      ? 'bg-[#16A34A] text-white'
+                      ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                       : 'border border-[var(--wp-border)] bg-[var(--wp-bg)] text-[var(--wp-muted)]'
                   }`}
                 >
@@ -1714,7 +1784,7 @@ export const AdminScreen: React.FC = () => {
                   onClick={() => setDepositViewMode('ledger')}
                   className={`rounded-lg px-3 py-1 text-xs font-black ${
                     depositViewMode === 'ledger'
-                      ? 'bg-[#16A34A] text-white'
+                      ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                       : 'border border-[var(--wp-border)] bg-[var(--wp-bg)] text-[var(--wp-muted)]'
                   }`}
                 >
@@ -1806,7 +1876,7 @@ export const AdminScreen: React.FC = () => {
                               type="button"
                               disabled={resolvingTxRef === d.txRef}
                               onClick={() => void handleResolveDepositIntent(d.txRef, 'approve')}
-                              className="rounded bg-[#16A34A] px-2 py-1 text-[11px] font-black text-white disabled:opacity-50"
+                              className="wp-btn-primary rounded px-2.5 py-1 text-[11px] disabled:opacity-50"
                             >
                               Approve
                             </button>
@@ -1968,7 +2038,7 @@ export const AdminScreen: React.FC = () => {
                             refreshAll();
                             showToast('Withdrawal approved');
                           }}
-                          className="rounded bg-[#16A34A] px-2.5 py-1 font-bold text-white"
+                          className="wp-btn-primary rounded px-2.5 py-1"
                         >
                           Approve
                         </button>
@@ -2013,7 +2083,7 @@ export const AdminScreen: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleServerKycReview(k.userId, true)}
-                          className="rounded bg-[#16A34A] px-2.5 py-1 font-bold text-white"
+                          className="wp-btn-primary rounded px-2.5 py-1"
                         >
                           Verify
                         </button>
@@ -2148,7 +2218,7 @@ export const AdminScreen: React.FC = () => {
                         setGrantUserId(u.userId);
                         setGrantCurrency(u.currency);
                       }}
-                      className="rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-black text-white"
+                      className="rounded-lg border border-[var(--wp-primary)]/40 bg-[var(--wp-primary)]/15 px-2.5 py-1.5 text-[11px] font-black text-[var(--wp-primary)] hover:bg-[var(--wp-primary)]/25"
                     >
                       + Credit
                     </button>
@@ -2159,7 +2229,7 @@ export const AdminScreen: React.FC = () => {
                         setGrantUserId(u.userId);
                         setGrantCurrency(u.currency);
                       }}
-                      className="rounded-lg bg-[var(--wp-primary)] px-3 py-1.5 text-[11px] font-black text-white"
+                      className="wp-btn-primary rounded-lg px-3 py-1.5 text-[11px]"
                     >
                       Inspect & Manage
                     </button>
@@ -2204,7 +2274,7 @@ export const AdminScreen: React.FC = () => {
                       type="button"
                       onClick={() => setAdjType('credit')}
                       className={`rounded py-1 font-black ${
-                        adjType === 'credit' ? 'bg-[#16A34A] text-white' : 'border border-[var(--wp-border)]'
+                        adjType === 'credit' ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]' : 'border border-[var(--wp-border)]'
                       }`}
                     >
                       + Credit
@@ -2263,8 +2333,10 @@ export const AdminScreen: React.FC = () => {
                     type="button"
                     disabled={!canSupport || userActionBusy || userDetail.user.phone === '255626615508'}
                     onClick={() => void handleToggleSuspendUser(userDetail.user.userId, !userDetail.user.suspended)}
-                    className={`w-full rounded py-1.5 font-black text-white disabled:opacity-45 ${
-                      userDetail.user.suspended ? 'bg-[#16A34A]' : 'bg-[#EF4444]'
+                    className={`w-full rounded py-1.5 font-black disabled:opacity-45 ${
+                      userDetail.user.suspended
+                        ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                        : 'bg-[#EF4444] text-white'
                     }`}
                   >
                     {userDetail.user.suspended ? 'Reactivate Account' : 'Suspend Account'}
@@ -2298,7 +2370,7 @@ export const AdminScreen: React.FC = () => {
                     type="button"
                     disabled={!superAdmin || userActionBusy}
                     onClick={() => void handleSaveUserRoles(userDetail.user.userId)}
-                    className="w-full rounded bg-[var(--wp-primary)] py-1.5 font-black text-white disabled:opacity-45"
+                    className="wp-btn-primary w-full rounded py-1.5 disabled:opacity-45"
                   >
                     {superAdmin ? 'Save Staff Roles' : 'Super Admin Only'}
                   </button>
@@ -2438,7 +2510,7 @@ export const AdminScreen: React.FC = () => {
                   }}
                   className={`rounded-lg px-3 py-1 text-xs font-black ${
                     grantType === 'bonus_cash'
-                      ? 'bg-[#16A34A] text-white'
+                      ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                       : 'border border-[var(--wp-border)] bg-[var(--wp-bg)] text-[var(--wp-muted)]'
                   }`}
                 >
@@ -2569,15 +2641,15 @@ export const AdminScreen: React.FC = () => {
             ].map((card) => (
               <div
                 key={card.k}
-                className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3"
+                className="wp-card rounded-2xl p-4"
               >
                 <div className="text-[11px] font-semibold text-[var(--wp-muted)]">{card.k}</div>
-                <div className="mt-0.5 text-base font-black tabular-nums">{card.v}</div>
+                <div className="wp-tabular mt-0.5 text-base font-black text-[var(--wp-text)]">{card.v}</div>
               </div>
             ))}
           </div>
 
-          <section className="space-y-3 rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4">
+          <section className="wp-card space-y-3 rounded-2xl p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="flex items-center gap-1.5 text-sm font-black">
@@ -2798,7 +2870,7 @@ export const AdminScreen: React.FC = () => {
                 type="button"
                 disabled={feedRefreshing || !canTrader}
                 onClick={() => void handleForceRefreshFeeds()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-black text-white disabled:opacity-50"
+                className="wp-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${feedRefreshing ? 'animate-spin' : ''}`} />
                 {feedRefreshing ? 'Refreshing…' : 'Force Refresh All Feeds'}
@@ -2870,7 +2942,7 @@ export const AdminScreen: React.FC = () => {
                       'League margin updated'
                     )
                   }
-                  className="rounded-lg bg-[#16A34A] px-3 py-2 text-xs font-bold text-white disabled:opacity-45"
+                  className="wp-btn-primary rounded-lg px-3 py-2 text-xs disabled:opacity-45"
                 >
                   Set %
                 </button>
@@ -3021,7 +3093,7 @@ export const AdminScreen: React.FC = () => {
                           type="button"
                           disabled={!canTrader}
                           onClick={() => void handleSettleOrVoidMatch(m, false)}
-                          className="rounded bg-[#16A34A] px-2.5 py-1 font-bold text-white disabled:opacity-45"
+                          className="wp-btn-primary rounded px-2.5 py-1 disabled:opacity-45"
                         >
                           Settle Score
                         </button>
@@ -3366,7 +3438,7 @@ export const AdminScreen: React.FC = () => {
                       type="button"
                       disabled={!canTrader}
                       onClick={() => void handleSaveJackpotConfig(cfg.id)}
-                      className="w-full rounded bg-[#16A34A] py-1.5 font-black text-white disabled:opacity-45"
+                      className="wp-btn-primary w-full rounded py-1.5 disabled:opacity-45"
                     >
                       Save Pool Config
                     </button>
@@ -3483,7 +3555,7 @@ export const AdminScreen: React.FC = () => {
                 disabled={!superAdmin}
                 onClick={() => setMaintDraft((v) => !v)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-black disabled:opacity-45 ${
-                  maintDraft ? 'bg-[#EF4444] text-white' : 'bg-[#16A34A] text-white'
+                  maintDraft ? 'bg-[#EF4444] text-white' : 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                 }`}
               >
                 {maintDraft ? 'MAINTENANCE: ON' : 'SITE STATUS: ONLINE'}
@@ -3673,7 +3745,7 @@ export const AdminScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('support')}
-              className="rounded-lg bg-[var(--wp-primary)] px-4 py-2 text-xs font-bold text-white hover:brightness-110 whitespace-nowrap"
+              className="wp-btn-primary rounded-lg px-4 py-2 text-xs whitespace-nowrap"
             >
               Open Support Inbox
             </button>

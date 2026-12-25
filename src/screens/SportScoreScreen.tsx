@@ -93,7 +93,7 @@ export const SportScoreScreen: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-1">
         {[
           { id: 'scores' as const, label: sw ? 'Matokeo' : 'Live Scores' },
           { id: 'standings' as const, label: sw ? 'Misimamo' : 'Standings' },
@@ -103,10 +103,10 @@ export const SportScoreScreen: React.FC = () => {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`rounded-lg py-2 text-xs font-extrabold ${
+            className={`min-h-[40px] rounded-lg py-2 text-xs font-extrabold transition ${
               tab === t.id
-                ? 'bg-[var(--wp-primary)] text-white'
-                : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)]'
+                ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                : 'text-[var(--wp-muted)] hover:bg-[var(--wp-surface-variant)] hover:text-[var(--wp-text)]'
             }`}
           >
             {t.label}
@@ -115,16 +115,16 @@ export const SportScoreScreen: React.FC = () => {
       </div>
 
       {tab === 'scores' ? (
-        <div className="flex gap-2">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {(['football', 'basketball', 'tennis', 'cricket'] as const).map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setSport(s)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold capitalize ${
+              className={`min-h-[36px] shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold capitalize transition ${
                 sport === s
-                  ? 'bg-[#EAB308] text-[#2D1B06]'
-                  : 'bg-[var(--wp-surface-variant)] text-[var(--wp-muted)]'
+                  ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                  : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
               }`}
             >
               {s}
@@ -138,10 +138,10 @@ export const SportScoreScreen: React.FC = () => {
               key={l.slug}
               type="button"
               onClick={() => setLeagueSlug(l.slug)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+              className={`min-h-[36px] shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                 leagueSlug === l.slug
-                  ? 'bg-[#EAB308] text-[#2D1B06]'
-                  : 'bg-[var(--wp-surface-variant)] text-[var(--wp-muted)]'
+                  ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                  : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
               }`}
             >
               {l.name}
@@ -219,40 +219,42 @@ export const SportScoreScreen: React.FC = () => {
       )}
 
       {tab === 'standings' && (
-        <div className="overflow-hidden rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)]">
+        <div className="wp-card overflow-hidden">
           {standings.length === 0 ? (
             <div className="p-6 text-center text-sm text-[var(--wp-muted)]">
               {loading ? (sw ? 'Inapakia…' : 'Loading…') : sw ? 'Jedwali halijapatikana kutoka mtandaoni.' : 'Standings feed currently unavailable.'}
             </div>
           ) : (
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[var(--wp-surface-variant)] text-[var(--wp-muted)]">
-                <tr>
-                  <th className="p-2.5">#</th>
-                  <th className="p-2.5">Team</th>
-                  <th className="p-2.5 text-center">P</th>
-                  <th className="p-2.5 text-center">W</th>
-                  <th className="p-2.5 text-center">D</th>
-                  <th className="p-2.5 text-center">L</th>
-                  <th className="p-2.5 text-center">GD</th>
-                  <th className="p-2.5 text-right">Pts</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--wp-border)]">
-                {standings.map((row, idx) => (
-                  <tr key={idx}>
-                    <td className="p-2.5 font-bold">{String(row.position || idx + 1)}</td>
-                    <td className="p-2.5 font-bold">{String(row.team_name || row.team || 'Team')}</td>
-                    <td className="p-2.5 text-center">{String(row.played ?? 0)}</td>
-                    <td className="p-2.5 text-center">{String(row.won ?? 0)}</td>
-                    <td className="p-2.5 text-center">{String(row.drawn ?? 0)}</td>
-                    <td className="p-2.5 text-center">{String(row.lost ?? 0)}</td>
-                    <td className="p-2.5 text-center">{String(row.gd ?? 0)}</td>
-                    <td className="p-2.5 text-right font-black text-[var(--wp-gold)]">{String(row.points ?? 0)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-left text-xs">
+                <thead className="bg-[var(--wp-surface-variant)] text-[var(--wp-muted)]">
+                  <tr>
+                    <th className="p-3">#</th>
+                    <th className="p-3">Team</th>
+                    <th className="p-3 text-center">P</th>
+                    <th className="p-3 text-center">W</th>
+                    <th className="p-3 text-center">D</th>
+                    <th className="p-3 text-center">L</th>
+                    <th className="p-3 text-center">GD</th>
+                    <th className="p-3 text-right">Pts</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="wp-tabular divide-y divide-[var(--wp-border)]">
+                  {standings.map((row, idx) => (
+                    <tr key={idx} className="transition hover:bg-[var(--wp-surface-variant)]/40">
+                      <td className="p-3 font-bold">{String(row.position || idx + 1)}</td>
+                      <td className="p-3 font-bold">{String(row.team_name || row.team || 'Team')}</td>
+                      <td className="p-3 text-center">{String(row.played ?? 0)}</td>
+                      <td className="p-3 text-center">{String(row.won ?? 0)}</td>
+                      <td className="p-3 text-center">{String(row.drawn ?? 0)}</td>
+                      <td className="p-3 text-center">{String(row.lost ?? 0)}</td>
+                      <td className="p-3 text-center">{String(row.gd ?? 0)}</td>
+                      <td className="p-3 text-right font-black text-[var(--wp-primary)]">{String(row.points ?? 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}

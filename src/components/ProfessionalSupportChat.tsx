@@ -137,7 +137,7 @@ export const AdminSupportInbox: React.FC<AdminSupportInboxProps> = ({
   const openCount = tickets.filter((t) => t.status === 'open').length;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
+    <div className="wp-card overflow-hidden rounded-2xl grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
       {/* Left Conversation List */}
       <div className="flex flex-col border-b border-[var(--wp-border)] lg:col-span-4 lg:border-b-0 lg:border-r">
         <div className="space-y-3 border-b border-[var(--wp-border)] p-4">
@@ -288,7 +288,7 @@ export const AdminSupportInbox: React.FC<AdminSupportInboxProps> = ({
                       <div
                         className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                           isAgent
-                            ? 'rounded-br-sm bg-[var(--wp-primary)] text-white'
+                            ? 'rounded-br-sm bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] font-medium'
                             : 'rounded-bl-sm border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-text)]'
                         }`}
                       >
@@ -345,7 +345,7 @@ export const AdminSupportInbox: React.FC<AdminSupportInboxProps> = ({
                     type="button"
                     disabled={sending || !draft.trim()}
                     onClick={() => void sendReply(false)}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--wp-primary)] px-4 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
+                    className="wp-btn-primary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
                     Send
@@ -413,7 +413,7 @@ export const UserSupportChat: React.FC<UserSupportChatProps> = ({
   const activeTicket = activeId === 'new' ? null : tickets.find((t) => t.id === activeId) ?? null;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)]">
+    <div className="wp-card overflow-hidden rounded-2xl">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--wp-border)] px-4 py-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--wp-primary)]/15 text-[var(--wp-primary)]">
@@ -434,7 +434,7 @@ export const UserSupportChat: React.FC<UserSupportChatProps> = ({
           onClick={() => setActiveId('new')}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
             activeId === 'new'
-              ? 'bg-[var(--wp-primary)] text-white'
+              ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
               : 'border border-[var(--wp-border)] text-[var(--wp-text)] hover:border-[var(--wp-primary)]'
           }`}
         >
@@ -497,7 +497,7 @@ export const UserSupportChat: React.FC<UserSupportChatProps> = ({
           <button
             type="submit"
             disabled={sending || !subject.trim() || !message.trim()}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--wp-primary)] text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50"
+            className="wp-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
             {sending
@@ -534,7 +534,7 @@ export const UserSupportChat: React.FC<UserSupportChatProps> = ({
                     <div
                       className={`rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                         isMe
-                          ? 'rounded-br-sm bg-[var(--wp-primary)] text-white'
+                          ? 'rounded-br-sm bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] font-medium'
                           : 'rounded-bl-sm border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-text)]'
                       }`}
                     >
@@ -567,7 +567,7 @@ export const UserSupportChat: React.FC<UserSupportChatProps> = ({
               <button
                 type="button"
                 onClick={() => void onReplyTicket(activeTicket.id)}
-                className="inline-flex h-10 items-center justify-center rounded-xl bg-[var(--wp-primary)] px-4 text-white hover:brightness-110"
+                className="wp-btn-primary inline-flex h-10 items-center justify-center rounded-xl px-4"
                 aria-label="Send reply"
               >
                 <Send className="h-4 w-4" />

@@ -1254,8 +1254,12 @@ export const CountryHelper = {
   },
 
   trustedBadge(countryCode?: string | null, lang: Lang = Lang.EN): string {
-    const spec = getCountryByCode(countryCode);
     const sw = lang === Lang.SW;
+    const raw = typeof countryCode === 'string' ? countryCode.trim() : '';
+    if (!raw) {
+      return sw ? '🌍 Inaaminika Duniani' : '🌍 Trusted Global';
+    }
+    const spec = getCountryByCode(raw);
     return sw
       ? `${spec.flag} Inaaminika ${spec.countryName}`
       : `${spec.flag} Trusted in ${spec.countryName}`;
@@ -1670,79 +1674,98 @@ export const SystemBetCalculator = {
 };
 
 export const CashoutHelper = {
+  /**
+   * Informational UI estimate ONLY. Never authoritative for payouts.
+   * Actual cash-out amounts MUST come from POST /api/bets/:betId/cashout/quote
+   * and be accepted via POST /api/bets/:betId/cashout/accept.
+   */
   quoteForBet(bet: BetRow, liveMatchesById: Map<string, MatchRow>): CashoutQuote {
-    if (bet.status !== 'pending') {
-      return {
-        eligible: false,
-        reason: 'Ticket already settled',
-        amount: 0,
-        wonLegs: 0,
-        pendingLegs: 0,
-        lostLegs: 0,
-        cashoutPct: 0,
-      };
-    }
-    if (bet.freeBetAmount > 0) {
-      return {
-        eligible: false,
-        reason: 'Cash Out unavailable for Free Bets',
-        amount: 0,
-        wonLegs: 0,
-        pendingLegs: 0,
-        lostLegs: 0,
-        cashoutPct: 0,
-      };
-    }
+    const unavailable = (reason: string, lostLegs = 0): CashoutQuote => ({
+      eligible: false,
+      reason,
+      amount: 0,
+      wonLegs: 0,
+      pendingLegs: 0,
+      lostLegs,
+      cashoutPct: 0,
+    });
+
+    if (bet.status !== 'pending') return unavailable('Ticket already settled');
+    if (Number(bet.freeBetAmount || 0) > 0) return unavailable('Cash-out unavailable for Free Bets');
     const lost = bet.legs.filter((l) => l.result === 'lost').length;
-    if (lost > 0) {
-      return {
-        eligible: false,
-        reason: 'A selection has already lost',
-        amount: 0,
-        wonLegs: 0,
-        pendingLegs: 0,
-        lostLegs: lost,
-        cashoutPct: 0,
-      };
-    }
+    if (lost > 0) return unavailable('A selection has already lost', lost);
 
     const wonLegs = bet.legs.filter((l) => l.result === 'won').length;
     const pendingLegs = bet.legs.filter((l) => l.result === 'pending').length;
+    if (pendingLegs === 0) return unavailable('Waiting for official settlement');
 
-    let liveMomentum = 1.0;
+    const margin = 0.08;
+    let wonProduct = 1.0;
+    let oddsRatio = 1.0;
+
     for (const leg of bet.legs) {
-      if (leg.result === 'pending') {
-        const match = liveMatchesById.get(leg.matchId);
-        if (match && match.status === 'live') {
-          const homeAhead = match.homeScore > match.awayScore;
-          const awayAhead = match.awayScore > match.homeScore;
-          const lbl = leg.selectionLabel.trim().toLowerCase();
-          if (lbl === '1' && homeAhead) liveMomentum *= 1.18;
-          else if (lbl === '2' && awayAhead) liveMomentum *= 1.18;
-          else if (lbl === 'x' && match.homeScore === match.awayScore) liveMomentum *= 1.14;
-          else if ((lbl === '1' && awayAhead) || (lbl === '2' && homeAhead)) liveMomentum *= 0.72;
-          else liveMomentum *= 0.96;
-        }
+      if (leg.result === 'won') {
+        wonProduct *= Math.max(1.01, Number(leg.price) || 1.01);
+        continue;
       }
+      if (leg.result === 'void') continue;
+
+      const match = liveMatchesById.get(leg.matchId);
+      if (!match) return unavailable('Cash-out unavailable — event status unverified');
+      const st = String(match.status || '').trim().toLowerCase();
+      if (st === 'cancelled' || st === 'abandoned') {
+        return unavailable('Event cancelled — eligible for stake refund, not cash-out');
+      }
+      if (st === 'delayed' || st === 'postponed') {
+        return unavailable('Cash-out suspended — event is delayed or postponed');
+      }
+      if (st === 'suspended' || st === 'halted' || st === 'paused') {
+        return unavailable('Cash-out suspended — market is temporarily closed');
+      }
+      if (st === 'finished' || st === 'settled' || st === 'ft') {
+        return unavailable('Event has finished — waiting for official settlement');
+      }
+      if (st !== 'live' && st !== 'inplay' && st !== 'in_play' && st !== '1h' && st !== '2h' && st !== 'ht') {
+        return unavailable('Cash-out unavailable — event has not started');
+      }
+
+      const mktNorm = leg.marketName.trim().toLowerCase();
+      const lblNorm = leg.selectionLabel.trim().toLowerCase();
+      const targetMarket = (match.markets || []).find(
+        (m) =>
+          String(m?.name || '').trim().toLowerCase() === mktNorm ||
+          String(m?.code || '').trim().toLowerCase() === mktNorm
+      );
+      const curOdd = (targetMarket?.odds || []).find(
+        (o) => String(o?.label || '').trim().toLowerCase() === lblNorm
+      );
+      const oddStatus = String(curOdd?.status || 'active').trim().toLowerCase();
+      if (
+        !curOdd ||
+        (oddStatus && oddStatus !== 'active' && oddStatus !== 'open' && oddStatus !== 'available' && oddStatus !== 'live') ||
+        !Number.isFinite(Number(curOdd.price)) ||
+        Number(curOdd.price) < 1.01
+      ) {
+        return unavailable('Cash-out unavailable — live odds unavailable');
+      }
+      oddsRatio *= Math.max(1.01, Number(leg.price) || 1.01) / Number(curOdd.price);
     }
 
-    const progressRatio = bet.legs.length === 0 ? 0 : wonLegs / bet.legs.length;
-    const baseFactor = (0.76 + progressRatio * 0.18) * Math.min(Math.max(liveMomentum, 0.55), 1.3);
-    const wonOdds = bet.legs
-      .filter((l) => l.result === 'won')
-      .reduce((acc, l) => acc * l.price, 1.0);
-    const fairEarned = bet.stake * wonOdds * 0.92;
-    const riskAdjusted = bet.finalPayout * baseFactor * (wonLegs > 0 ? 0.52 + progressRatio * 0.42 : 0.25);
+    const potential = Number(bet.finalPayout > 0 ? bet.finalPayout : bet.potentialPayout);
+    const remainingPotential = Math.max(0, potential - Number(bet.partialCashoutsTotal || 0));
+    const fairValue = bet.stake * wonProduct * oddsRatio;
+    const rawOffer = Math.min(fairValue * (1 - margin), remainingPotential * (1 - margin));
+    const floored = Math.floor(rawOffer * 100) / 100;
 
-    let quote = Math.max(bet.stake * 0.65, Math.max(fairEarned * 0.85, riskAdjusted));
-    quote = Math.min(quote, bet.finalPayout * 0.93);
-    const rounded = Math.round(quote * 100) / 100;
-    const pct = bet.finalPayout > 0 ? Math.min(99, Math.max(1, Math.round((rounded / bet.finalPayout) * 100))) : 0;
+    if (!Number.isFinite(floored) || floored < 50 || floored >= potential) {
+      return unavailable('Cash-out currently unavailable');
+    }
 
+    const pct = potential > 0 ? Math.min(99, Math.max(1, Math.round((floored / potential) * 100))) : 0;
     return {
-      eligible: rounded >= 50.0,
+      eligible: true,
       reason: '',
-      amount: rounded,
+      amount: floored,
       wonLegs,
       pendingLegs,
       lostLegs: 0,

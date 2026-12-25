@@ -91,18 +91,22 @@ export const OddButton: React.FC<{
       disabled={isDisabled}
       onClick={onClick}
       aria-pressed={selected}
-      className={`flex flex-1 flex-col items-center justify-center rounded-lg border transition ${
-        compact ? 'min-h-[34px] px-2 py-1' : 'min-h-[38px] px-2 py-1'
+      className={`flex flex-1 flex-col items-center justify-center rounded-xl border transition active:scale-[0.97] ${
+        compact ? 'min-h-[38px] px-2 py-1' : 'min-h-[44px] px-2 py-1.5'
       } ${flashClass} ${
         isDisabled
-          ? 'cursor-not-allowed border-[var(--wp-border)] bg-[var(--wp-surface-variant)]/50 opacity-55'
+          ? 'cursor-not-allowed border-[var(--wp-border)] bg-[var(--wp-bg)]/50 opacity-50'
           : selected
-            ? 'border-[#16A34A] bg-[#16A34A] text-white shadow-xs'
-            : 'border-[var(--wp-border)] bg-[var(--wp-surface-variant)] hover:border-[#16A34A]/65'
+            ? 'wp-odd-selected border-[#00D982] bg-gradient-to-b from-[#20F59A] to-[#00D982] text-[#04120B]'
+            : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/85 text-[var(--wp-text)] hover:border-[#00D982]/55 hover:bg-[var(--wp-secondary)]'
       }`}
     >
       {!compact && (
-        <span className={`truncate max-w-full text-[11px] font-medium ${selected ? 'text-white/90' : 'text-[var(--wp-muted)]'}`}>
+        <span
+          className={`max-w-full truncate text-[10px] font-bold uppercase tracking-wide ${
+            selected ? 'text-[#04120B]/80' : 'text-[var(--wp-muted)]'
+          }`}
+        >
           {label}
         </span>
       )}
@@ -115,10 +119,14 @@ export const OddButton: React.FC<{
           -
         </span>
       ) : (
-        <span className="inline-flex h-4 items-center gap-0.5 font-mono text-xs font-extrabold tabular-nums">
+        <span
+          className={`wp-tabular inline-flex h-4 items-center gap-0.5 font-mono text-xs font-black ${
+            selected ? 'text-[#04120B]' : 'text-[var(--wp-text)]'
+          }`}
+        >
           {OddsFormatter.format(price, oddsFormat)}
-          {dir === 'up' && <span className="text-[10px] text-emerald-400">▲</span>}
-          {dir === 'down' && <span className="text-[10px] text-rose-400">▼</span>}
+          {dir === 'up' && <span className={`text-[10px] ${selected ? 'text-[#04120B]' : 'text-[#00D982]'}`}>▲</span>}
+          {dir === 'down' && <span className={`text-[10px] ${selected ? 'text-[#04120B]' : 'text-[#EF4444]'}`}>▼</span>}
         </span>
       )}
     </button>
@@ -137,15 +145,15 @@ export const EmptyFeedState: React.FC<{
   const handleRetry = onRetry ?? retryFeed;
 
   return (
-    <div className="rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] px-5 py-10 text-center space-y-3">
-      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--wp-surface-variant)] text-[var(--wp-muted)]">
+    <div className="wp-card space-y-3 px-5 py-10 text-center">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-bg)] text-[var(--wp-primary)]">
         <Radio className="h-5 w-5" />
       </div>
       <div className="space-y-1">
         <h3 className="text-sm font-black text-[var(--wp-text)]">
           {title || 'No live matches available right now'}
         </h3>
-        <p className="mx-auto max-w-md text-xs text-[var(--wp-muted)]">
+        <p className="mx-auto max-w-md text-xs leading-relaxed text-[var(--wp-muted)]">
           {subtitle ||
             feedError ||
             (sw
@@ -157,7 +165,7 @@ export const EmptyFeedState: React.FC<{
         type="button"
         disabled={busy}
         onClick={() => void handleRetry()}
-        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--wp-primary)] px-4 py-2 text-xs font-extrabold text-white shadow transition hover:brightness-110 disabled:opacity-50"
+        className="wp-btn-primary inline-flex min-h-[42px] items-center gap-1.5 px-5 py-2 text-xs disabled:opacity-50"
       >
         <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
         {busy ? (sw ? 'Inapakia…' : 'Loading…') : sw ? 'Jaribu Tena' : 'Retry'}
@@ -171,20 +179,20 @@ export const MatchSkeletonList: React.FC<{ count?: number }> = ({ count = 4 }) =
     {Array.from({ length: count }).map((_, i) => (
       <div
         key={i}
-        className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 space-y-3"
+        className="wp-card space-y-3 p-3.5"
       >
         <div className="flex justify-between">
-          <div className="h-3 w-32 rounded wp-skeleton" />
-          <div className="h-3 w-16 rounded wp-skeleton" />
+          <div className="wp-skeleton h-3 w-32 rounded-md" />
+          <div className="wp-skeleton h-3 w-16 rounded-md" />
         </div>
         <div className="space-y-2">
-          <div className="h-4 w-44 rounded wp-skeleton" />
-          <div className="h-4 w-40 rounded wp-skeleton" />
+          <div className="wp-skeleton h-4 w-44 rounded-md" />
+          <div className="wp-skeleton h-4 w-40 rounded-md" />
         </div>
         <div className="flex gap-2">
-          <div className="h-9 flex-1 rounded wp-skeleton" />
-          <div className="h-9 flex-1 rounded wp-skeleton" />
-          <div className="h-9 flex-1 rounded wp-skeleton" />
+          <div className="wp-skeleton h-11 flex-1 rounded-xl" />
+          <div className="wp-skeleton h-11 flex-1 rounded-xl" />
+          <div className="wp-skeleton h-11 flex-1 rounded-xl" />
         </div>
       </div>
     ))}
@@ -251,7 +259,7 @@ export const MatchCard: React.FC<{
   };
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 shadow-sm transition hover:border-[var(--wp-primary)]/50">
+    <div className="wp-card-interactive flex h-full flex-col justify-between p-3.5">
       <div>
         <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
           <div className="flex min-w-0 items-center gap-1.5 text-[var(--wp-muted)]">
@@ -321,7 +329,7 @@ export const MatchCard: React.FC<{
                 <span className="truncate text-sm font-bold">{match.home.name}</span>
               </div>
               {showScore && (
-                <span className="inline-flex min-w-[2.25rem] shrink-0 items-center justify-center rounded-md border border-[#EAB308]/35 bg-[#EAB308]/15 px-2 py-0.5 text-sm font-black text-[var(--wp-gold)] tabular-nums">
+                <span className="wp-tabular inline-flex min-w-[2.25rem] shrink-0 items-center justify-center rounded-lg border border-[var(--wp-primary)]/30 bg-[var(--wp-primary)]/12 px-2 py-0.5 text-sm font-black text-[var(--wp-primary)]">
                   {ScoreFormatter.side(match.homeScore, match.homeScoreText)}
                 </span>
               )}
@@ -337,15 +345,15 @@ export const MatchCard: React.FC<{
                 <span className="truncate text-sm font-bold">{match.away.name}</span>
               </div>
               {showScore && (
-                <span className="inline-flex min-w-[2.25rem] shrink-0 items-center justify-center rounded-md border border-[#EAB308]/35 bg-[#EAB308]/15 px-2 py-0.5 text-sm font-black text-[var(--wp-gold)] tabular-nums">
+                <span className="wp-tabular inline-flex min-w-[2.25rem] shrink-0 items-center justify-center rounded-lg border border-[var(--wp-primary)]/30 bg-[var(--wp-primary)]/12 px-2 py-0.5 text-sm font-black text-[var(--wp-primary)]">
                   {ScoreFormatter.side(match.awayScore, match.awayScoreText)}
                 </span>
               )}
             </div>
             {showScore && sportSlug === 'basketball' && match.quarterScores && match.quarterScores.home.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-semibold text-[var(--wp-muted)] tabular-nums">
+              <div className="wp-tabular flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-semibold text-[var(--wp-muted)]">
                 {match.quarterScores.home.map((hp, qIdx) => (
-                  <span key={qIdx} className="rounded bg-[var(--wp-surface-variant)] px-1.5 py-0.5">
+                  <span key={qIdx} className="rounded bg-[var(--wp-bg)] px-1.5 py-0.5">
                     {qIdx < 4 ? `Q${qIdx + 1}` : qIdx === 4 ? 'OT' : `OT${qIdx - 3}`}: {hp}-{match.quarterScores!.away[qIdx] ?? 0}
                   </span>
                 ))}
@@ -356,7 +364,7 @@ export const MatchCard: React.FC<{
             <button
               type="button"
               onClick={() => onOpenMarkets(match)}
-              className="flex shrink-0 items-center gap-0.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface-variant)] px-2.5 py-2 text-xs font-extrabold text-[var(--wp-success)] tabular-nums hover:border-[var(--wp-success)]"
+              className="wp-tabular flex shrink-0 items-center gap-0.5 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-bg)] px-2.5 py-2 text-xs font-extrabold text-[var(--wp-primary)] transition hover:border-[var(--wp-primary)]/50"
               title="All markets"
             >
               +{totalMarkets}
@@ -644,22 +652,22 @@ export const LeagueGroupedMatchList: React.FC<{
 
         return (
           <div key={league.id} className="space-y-2">
-            <div className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)]/70 bg-[var(--wp-surface-variant)] px-3 py-2">
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2.5">
               <button
                 type="button"
                 onClick={() => toggleFavoriteLeague(league.id)}
                 title="Pin League"
-                className={`shrink-0 ${isFavLeague ? 'text-[#EAB308]' : 'text-[var(--wp-muted)] hover:text-[#EAB308]'}`}
+                className={`shrink-0 transition ${isFavLeague ? 'text-[#EAB308]' : 'text-[var(--wp-muted)] hover:text-[#EAB308]'}`}
               >
                 <Star className="h-3.5 w-3.5" fill={isFavLeague ? 'currentColor' : 'none'} />
               </button>
               <button
                 type="button"
                 onClick={() => setCollapsed((p) => ({ ...p, [league.id]: !isCollapsed }))}
-                className="flex flex-1 min-w-0 items-center justify-between text-left"
+                className="flex min-w-0 flex-1 items-center justify-between text-left"
               >
                 <div className="flex min-w-0 items-center gap-2 text-xs font-extrabold uppercase tracking-wide">
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded bg-[var(--wp-bg)]/80 px-1.5 py-0.5 text-[10px] font-bold normal-case tracking-normal text-[var(--wp-text)]">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--wp-card)] px-1.5 py-0.5 text-[10px] font-bold normal-case tracking-normal text-[var(--wp-text)]">
                     <span aria-hidden="true">{getSportDisplay(league.sport.slug || league.sport.name).icon}</span>
                     <span>{getSportDisplay(league.sport.slug || league.sport.name).label}</span>
                   </span>
@@ -671,22 +679,22 @@ export const LeagueGroupedMatchList: React.FC<{
                     {badge.flag}
                   </span>
                   {league.country && (
-                    <span className="hidden sm:inline shrink-0 text-[var(--wp-muted)]">{league.country} ·</span>
+                    <span className="hidden shrink-0 text-[var(--wp-muted)] sm:inline">{league.country} ·</span>
                   )}
-                  <span className="truncate text-[var(--wp-gold)]">{league.name}</span>
+                  <span className="truncate text-[var(--wp-primary)]">{league.name}</span>
                   {liveCount > 0 && (
-                    <span className="shrink-0 text-[11px] font-bold text-[var(--wp-live)] tabular-nums">
-                      · {liveCount} Live
+                    <span className="wp-tabular shrink-0 rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[10px] font-black text-[#EF4444]">
+                      {liveCount} LIVE
                     </span>
                   )}
-                  <span className="shrink-0 text-[11px] font-medium text-[var(--wp-muted)] tabular-nums">
+                  <span className="wp-tabular shrink-0 text-[11px] font-semibold text-[var(--wp-muted)]">
                     {list.length}
                   </span>
                 </div>
                 {isCollapsed ? (
-                  <ChevronRight className="h-4 w-4 shrink-0" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--wp-muted)]" />
                 ) : (
-                  <ChevronDown className="h-4 w-4 shrink-0" />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-[var(--wp-muted)]" />
                 )}
               </button>
             </div>
@@ -801,17 +809,17 @@ const ProMarketOddButton: React.FC<{
       disabled={isDisabled}
       onClick={onClick}
       aria-pressed={selected}
-      className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition active:scale-[0.99] ${flashClass} ${
+      className={`flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition active:scale-[0.98] ${flashClass} ${
         isDisabled
-          ? 'cursor-not-allowed border-[var(--wp-border)]/70 bg-[var(--wp-surface-variant)]/40 opacity-55'
+          ? 'cursor-not-allowed border-[var(--wp-border)]/70 bg-[var(--wp-surface)]/40 opacity-50'
           : selected
-            ? 'border-[#16A34A] bg-[#16A34A] text-white shadow-sm'
-            : 'border-[var(--wp-border)] bg-[var(--wp-surface-variant)]/75 text-[var(--wp-text)] hover:border-[#16A34A]/65 hover:bg-[var(--wp-surface-variant)]'
+            ? 'wp-odd-selected border-[#00D982] bg-gradient-to-r from-[#00D982] to-[#20F59A] text-[#04120B]'
+            : 'border-[var(--wp-border)] bg-[var(--wp-card)] text-[var(--wp-text)] hover:border-[#00D982]/55 hover:bg-[var(--wp-secondary)]'
       }`}
     >
       <span
         className={`truncate text-xs font-semibold ${
-          selected ? 'text-white/95' : 'text-[var(--wp-muted)]'
+          selected ? 'text-[#04120B]/90' : 'text-[var(--wp-muted)]'
         }`}
       >
         {label}
@@ -822,13 +830,13 @@ const ProMarketOddButton: React.FC<{
         <span className="shrink-0 text-xs font-bold text-[var(--wp-muted)]">-</span>
       ) : (
         <span
-          className={`inline-flex shrink-0 items-center gap-0.5 font-mono text-xs font-extrabold tabular-nums ${
-            selected ? 'text-white' : 'text-[var(--wp-gold-text)]'
+          className={`wp-tabular inline-flex shrink-0 items-center gap-0.5 font-mono text-xs font-black ${
+            selected ? 'text-[#04120B]' : 'text-[var(--wp-primary)]'
           }`}
         >
           {OddsFormatter.format(price, oddsFormat)}
-          {dir === 'up' && <span className="text-[9px] text-emerald-300">▲</span>}
-          {dir === 'down' && <span className="text-[9px] text-rose-300">▼</span>}
+          {dir === 'up' && <span className={`text-[9px] ${selected ? 'text-[#04120B]' : 'text-[#00D982]'}`}>▲</span>}
+          {dir === 'down' && <span className={`text-[9px] ${selected ? 'text-[#04120B]' : 'text-[#EF4444]'}`}>▼</span>}
         </span>
       )}
     </button>
@@ -952,10 +960,10 @@ export const FullMarketsModal: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-label={`${match.home.name} vs ${match.away.name} markets`}
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] shadow-2xl sm:max-h-[88vh] sm:rounded-2xl"
+        className="wp-modal-enter flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] shadow-2xl sm:max-h-[88vh] sm:rounded-2xl"
       >
         {/* Match Scoreboard Header */}
-        <header className="shrink-0 border-b border-[var(--wp-border)] bg-[#0F1622] px-4 pb-4 pt-3 text-white sm:px-5 sm:pt-4">
+        <header className="shrink-0 border-b border-white/[0.08] bg-gradient-to-b from-[#142019] to-[#080D0B] px-4 pb-4 pt-3 text-white sm:px-5 sm:pt-4">
           {/* Mobile grab handle */}
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
 
@@ -1229,7 +1237,7 @@ export const FullMarketsModal: React.FC<{
                   setFilterQuery('');
                   setActiveCategory('All');
                 }}
-                className="rounded-lg bg-[var(--wp-primary)] px-4 py-2 text-xs font-extrabold text-white"
+                className="wp-btn-primary rounded-lg px-4 py-2 text-xs"
               >
                 Show All Markets
               </button>
@@ -1307,18 +1315,18 @@ export const FullMarketsModal: React.FC<{
 
         {/* Sticky Betslip Action Bar */}
         {selections.length > 0 && (
-          <div className="shrink-0 flex items-center justify-between gap-3 border-t border-[var(--wp-border)] bg-[#0F1622] px-4 py-3 text-white sm:px-5">
-            <div className="min-w-0 text-xs tabular-nums">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.08] bg-[#080D0B] px-4 py-3 text-white sm:px-5">
+            <div className="wp-tabular min-w-0 text-xs">
               <div className="font-extrabold">
                 {selections.length} {selections.length === 1 ? 'selection' : 'selections'} in betslip
                 {matchLegCount > 0 && (
-                  <span className="ml-1.5 font-semibold text-emerald-400">
+                  <span className="ml-1.5 font-semibold text-[#20F59A]">
                     ({matchLegCount} from this match)
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-slate-400">
-                Total odds: <span className="font-mono font-bold text-[#FDE047]">{combinedOdds.toFixed(2)}</span>
+              <div className="text-[11px] text-[#9BAAA1]">
+                Total odds: <span className="font-mono font-bold text-[#00D982]">{combinedOdds.toFixed(2)}</span>
               </div>
             </div>
             <button
@@ -1327,7 +1335,7 @@ export const FullMarketsModal: React.FC<{
                 onDismiss();
                 navigate('betslip');
               }}
-              className="shrink-0 rounded-xl bg-[#16A34A] px-4 py-2.5 text-xs font-extrabold text-white shadow transition hover:bg-emerald-500"
+              className="wp-btn-primary shrink-0 px-4 py-2.5 text-xs"
             >
               Open Betslip
             </button>

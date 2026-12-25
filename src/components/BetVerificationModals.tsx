@@ -39,10 +39,10 @@ export const ShowOffWinModal: React.FC<{
   if (!bet) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3">
-      <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border-2 border-[#22C55E]/70 bg-[#0E141F] text-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm">
+      <div className="wp-modal-enter flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#00D982]/55 bg-[#0C1410] text-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between bg-gradient-to-b from-[#172824] to-[#0E141F] p-4">
+        <div className="flex items-center justify-between bg-gradient-to-b from-[#14241C] to-[#0C1410] p-4">
           <div className="flex items-center gap-2">
             <WinPariLogo />
             <span className="inline-flex items-center gap-1 rounded-full border border-[#22C55E] bg-[#22C55E]/20 px-2.5 py-0.5 text-xs font-extrabold text-[#22C55E]">
@@ -138,7 +138,7 @@ export const ShowOffWinModal: React.FC<{
         </div>
 
         {/* Bottom Actions */}
-        <div className="space-y-2 bg-[#141D29] p-3.5">
+        <div className="space-y-2 border-t border-white/[0.08] bg-[#080D0B] p-3.5">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -146,7 +146,7 @@ export const ShowOffWinModal: React.FC<{
                 const ok = await downloadReceiptPng(bet);
                 onToast(ok ? (sw ? 'Picha ya risiti imepakuliwa!' : 'Receipt image downloaded!') : sw ? 'Imeshindikana kupakua' : 'Download failed');
               }}
-              className="flex items-center justify-center gap-1.5 rounded-lg bg-[#EAB308] py-2.5 text-xs font-extrabold text-[#2D1B06]"
+              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#EAB308] py-2.5 text-xs font-extrabold text-[#231404]"
             >
               <Download className="h-4 w-4" />
               Download PNG
@@ -157,7 +157,7 @@ export const ShowOffWinModal: React.FC<{
                 const res = await shareBetReceipt(bet, lang);
                 if (res === 'copied') onToast(sw ? 'Taarifa imenakiliwa kushiriki WhatsApp' : 'Details copied for WhatsApp sharing');
               }}
-              className="flex items-center justify-center gap-1.5 rounded-lg bg-[#16A34A] py-2.5 text-xs font-extrabold text-white"
+              className="wp-btn-primary flex min-h-[42px] items-center justify-center gap-1.5 py-2.5 text-xs"
             >
               <Share2 className="h-4 w-4" />
               Share WhatsApp
@@ -206,20 +206,20 @@ export const VerifyBetModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3">
-      <div className="flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#10e682]/25 bg-[#0b0c0d] px-4 py-3 text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm">
+      <div className="wp-card wp-modal-enter flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden shadow-2xl">
+        <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#080D0B] px-4 py-3.5 text-white">
           <div className="flex items-center gap-2 font-extrabold">
-            <ShieldCheck className="h-5 w-5 text-[#10e682]" />
+            <ShieldCheck className="h-5 w-5 text-[#00D982]" />
             <span>Verify Bet Slip</span>
           </div>
-          <button type="button" onClick={onDismiss} className="rounded-full p-1 hover:bg-white/20">
-            <X className="h-5 w-5" />
+          <button type="button" onClick={onDismiss} className="rounded-lg p-1.5 hover:bg-white/15">
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          <p className="text-xs text-[var(--wp-muted)]">
+          <p className="text-xs leading-relaxed text-[var(--wp-muted)]">
             {sw
               ? 'Weka Verification Code ya herufi 13 (mf. TZWKA19228WWB) kuhakiki uhalali na matokeo ya tiketi bila kuingia kwenye akaunti.'
               : 'Enter the 13-character Verification Code (e.g. TZWKA19228WWB) to verify slip authenticity and results without signing in.'}
@@ -231,12 +231,12 @@ export const VerifyBetModal: React.FC<{
               value={codeInput}
               onChange={(e) => setCodeInput(e.target.value.replace(/\s+/g, '').toUpperCase().slice(0, 16))}
               placeholder="Enter Verification Code (e.g. TZWKA19228WWB)"
-              className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 py-2.5 text-sm font-bold focus:border-[var(--wp-primary)] focus:outline-none"
+              className="wp-input min-h-[46px] w-full px-3.5 py-2.5 text-sm font-bold tracking-wide"
             />
             <button
               type="submit"
               disabled={codeInput.trim().length < 6 || searching}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--wp-primary)] py-2.5 text-sm font-extrabold text-white disabled:opacity-50"
+              className="wp-btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 py-2.5 text-sm disabled:opacity-50"
             >
               <ShieldCheck className="h-4 w-4" />
               {searching ? 'Verifying…' : 'Verify Slip'}
@@ -380,11 +380,11 @@ export const BookingShareModal: React.FC<{
   if (!code) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-sm space-y-3 rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div className="wp-card wp-modal-enter w-full max-w-sm space-y-3.5 p-5 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-extrabold">{sw ? 'Shiriki Mkeka' : 'Share Betslip'}</h3>
-          <button type="button" onClick={onDismiss} className="rounded-full p-1 hover:bg-[var(--wp-surface-variant)]">
+          <h3 className="text-lg font-black tracking-tight">{sw ? 'Shiriki Mkeka' : 'Share Betslip'}</h3>
+          <button type="button" onClick={onDismiss} className="rounded-lg p-1.5 hover:bg-[var(--wp-surface-variant)]">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -397,17 +397,17 @@ export const BookingShareModal: React.FC<{
           </div>
         )}
 
-        <div className="flex items-center justify-between rounded-xl bg-[var(--wp-surface-variant)] px-3.5 py-2.5">
+        <div className="flex items-center justify-between rounded-xl border border-[var(--wp-primary)]/30 bg-[var(--wp-primary)]/10 px-3.5 py-2.5">
           <div>
-            <div className="text-[10px] font-bold text-[var(--wp-muted)]">BOOKING CODE</div>
-            <div className="text-xl font-black text-[var(--wp-success)]">{code}</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--wp-muted)]">BOOKING CODE</div>
+            <div className="font-mono text-xl font-black text-[var(--wp-primary)]">{code}</div>
           </div>
           <button type="button" onClick={onCopy} className="rounded-lg p-2 hover:bg-black/15">
-            <Copy className="h-4 w-4" />
+            <Copy className="h-4 w-4 text-[var(--wp-primary)]" />
           </button>
         </div>
 
-        <p className="text-center text-xs text-[var(--wp-muted)]">
+        <p className="wp-tabular text-center text-xs text-[var(--wp-muted)]">
           {selections.length} {sw ? 'mechi' : selections.length === 1 ? 'match' : 'matches'} · Odds {payout.totalOdds.toFixed(2)} · Stake {currency}{' '}
           {MoneyFormatter.tsh(stake)} · Payout {currency} {MoneyFormatter.tsh(payout.payout)}
         </p>
@@ -415,7 +415,7 @@ export const BookingShareModal: React.FC<{
         <button
           type="button"
           onClick={onShare}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--wp-primary)] py-2.5 text-sm font-extrabold text-white"
+          className="wp-btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 py-2.5 text-sm"
         >
           <Share2 className="h-4 w-4" />
           {sw ? 'Tuma kwenye WhatsApp / Apps' : 'Share via WhatsApp / Apps'}

@@ -271,12 +271,12 @@ export const AdminMatchManager: React.FC<AdminMatchManagerProps> = ({
     <div className="space-y-4">
       <form
         onSubmit={(e) => void handleSave(e)}
-        className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-4"
+        className="wp-card rounded-2xl p-4 sm:p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="flex items-center gap-1.5 text-sm font-black">
-              <Trophy className="h-4 w-4 text-[#10e682]" />
+              <Trophy className="h-4 w-4 text-[var(--wp-primary)]" />
               {editingId ? 'Edit Match Details' : 'Add Match (All Sports)'}
             </h3>
             <p className="text-[11px] text-[var(--wp-muted)]">
@@ -615,14 +615,14 @@ export const AdminMatchManager: React.FC<AdminMatchManagerProps> = ({
         <button
           type="submit"
           disabled={!canEdit || saving}
-          className="h-10 w-full rounded-lg bg-[#10e682] text-xs font-black text-[#0b0c0d] transition hover:bg-[#00d97e] disabled:opacity-50"
+          className="wp-btn-primary h-11 w-full rounded-xl text-xs disabled:opacity-50"
         >
           {saving ? 'Saving…' : editingId ? 'Update Match & Sync Live' : 'Add & Publish Match'}
         </button>
       </form>
 
       {/* Saved Custom Matches List */}
-      <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-2.5">
+      <div className="wp-card rounded-2xl p-4 sm:p-5 space-y-2.5">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-black uppercase tracking-wide text-[var(--wp-muted)]">
             Admin-Added Matches ({customMatches.length})

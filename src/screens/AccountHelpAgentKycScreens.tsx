@@ -130,9 +130,9 @@ export const AccountScreen: React.FC = () => {
   if (!session) {
     return (
       <div className="mx-auto max-w-md px-4 py-10 space-y-5 text-center">
-        <div className="rounded-2xl border border-[var(--wp-border)] bg-[#151A22] p-6 text-white space-y-4">
+        <div className="wp-card rounded-2xl border-[var(--wp-primary)]/25 bg-gradient-to-br from-[#142019] via-[#0F1813] to-[#080D0B] p-6 text-white space-y-4">
           <h1 className="text-xl font-black">{sw ? 'Akaunti ya WinPari' : 'WinPari Account'}</h1>
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-[#9BAAA1]">
             {sw
               ? 'Ingia au jiunge katika nchi na sarafu yako upate Welcome Free Bet + Bonasi 100%!'
               : 'Sign in or join with your country & currency for a Welcome Free Bet + 100% Bonus!'}
@@ -141,14 +141,14 @@ export const AccountScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('auth?mode=login')}
-              className="rounded-xl bg-[#16A34A] py-3 text-xs font-black text-white"
+              className="wp-btn-primary min-h-[44px] rounded-xl py-3 text-xs"
             >
               {sw ? 'INGIA' : 'LOG IN'}
             </button>
             <button
               type="button"
               onClick={() => navigate('auth?mode=register')}
-              className="rounded-xl bg-[#EAB308] py-3 text-xs font-black text-[#2D1B06]"
+              className="wp-btn-secondary min-h-[44px] rounded-xl py-3 text-xs font-black"
             >
               {sw ? 'JIUNGE SASA' : 'JOIN NOW'}
             </button>
@@ -166,46 +166,46 @@ export const AccountScreen: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-3 py-4 pb-24">
+    <div className="mx-auto max-w-2xl space-y-4 px-3 py-4 pb-28 lg:pb-10">
       {/* Account Hero */}
-      <div className="rounded-2xl bg-[#151A22] p-4 text-white border border-white/10 space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="wp-card rounded-2xl border-[var(--wp-primary)]/25 bg-gradient-to-br from-[#142019] via-[#0F1813] to-[#080D0B] p-4 sm:p-5 text-white space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-xs text-[#94A3B8]">
+            <div className="text-xs text-[#9BAAA1]">
               {country.flag} {country.countryName} · {session.currency}
             </div>
             <div className="text-lg font-black">{CountryHelper.formatDisplayPhone(session.phone)}</div>
           </div>
-          <span className="rounded-full bg-[#202733] px-3 py-1 text-xs font-extrabold text-[#B8F227]">
+          <span className="rounded-lg border border-[#00D982]/30 bg-[#00D982]/12 px-3 py-1 text-[11px] font-extrabold text-[#20F59A]">
             KYC: {kycInfo.kycStatus.toUpperCase()}
           </span>
         </div>
 
         {/* Country-Specific Trust & Protection Statement */}
-        <div className="rounded-xl border border-emerald-500/30 bg-[#202733] p-3 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-black text-[#22C55E]">
+        <div className="rounded-xl border border-[#00D982]/25 bg-[#0C1410]/80 p-3 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-black text-[#20F59A]">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>{CountryHelper.trustedBadge(session.country, lang)}</span>
           </div>
           <p className="text-[11px] leading-relaxed text-[#CBD5E1]">
             {CountryHelper.trustedStatement(session.country, session.currency, lang)}
           </p>
-          <div className="flex flex-wrap justify-between gap-2 pt-1 text-[11px] text-[#94A3B8]">
+          <div className="flex flex-wrap justify-between gap-2 pt-1 text-[11px] text-[#9BAAA1]">
             <span>Weekly Cashback: <strong className="text-white">5%</strong></span>
-            <span>Instant Payout: <strong className="text-[#22C55E]">{MoneyFormatter.money(instantLimitLocal, session.currency)}</strong></span>
+            <span>Instant Payout: <strong className="text-[#20F59A] wp-tabular">{MoneyFormatter.money(instantLimitLocal, session.currency)}</strong></span>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-[#202733] p-3">
-            <div className="text-[11px] text-[#94A3B8]">{sw ? 'Salio' : 'Balance'}</div>
-            <div className="text-base font-black text-[#22C55E]">
+          <div className="rounded-xl border border-white/8 bg-[#0C1410]/90 p-3">
+            <div className="text-[11px] text-[#9BAAA1]">{sw ? 'Salio' : 'Balance'}</div>
+            <div className="text-base font-black text-[#20F59A] wp-tabular">
               {MoneyFormatter.money(wallet?.balance ?? 0, session.currency)}
             </div>
           </div>
-          <div className="rounded-xl bg-[#202733] p-3">
-            <div className="text-[11px] text-[#94A3B8]">{sw ? 'Tiketi / Free Bets' : 'Tickets / Free Bets'}</div>
-            <div className="text-base font-black text-[#EAB308]">
+          <div className="rounded-xl border border-white/8 bg-[#0C1410]/90 p-3">
+            <div className="text-[11px] text-[#9BAAA1]">{sw ? 'Tiketi / Free Bets' : 'Tickets / Free Bets'}</div>
+            <div className="text-base font-black text-[#EAB308] wp-tabular">
               {bets.length} · {vouchers.filter((v) => !v.used).length} FB
             </div>
           </div>
@@ -215,7 +215,7 @@ export const AccountScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('wallet?tab=deposit')}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] py-2.5 text-xs font-extrabold text-white"
+            className="wp-btn-primary flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs"
           >
             <Wallet className="h-4 w-4" />
             {sw ? 'Weka Pesa' : 'Deposit'}
@@ -223,7 +223,7 @@ export const AccountScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('wallet?tab=withdraw')}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-[#202733] py-2.5 text-xs font-extrabold text-white"
+            className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/6 py-2.5 text-xs font-extrabold text-white transition hover:bg-white/10"
           >
             {sw ? 'Toa Pesa' : 'Withdraw'}
           </button>
@@ -231,7 +231,7 @@ export const AccountScreen: React.FC = () => {
       </div>
 
       {/* Menu Links */}
-      <div className="divide-y divide-[var(--wp-border)] rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)]">
+      <div className="wp-card divide-y divide-[var(--wp-border)] overflow-hidden rounded-2xl">
         {[
           { label: sw ? 'Bets Zangu & Cash Out' : 'My Bets & Cash Out', icon: Receipt, onClick: () => navigate('my-bets') },
           { label: 'Super Jackpot 13/17', icon: Crown, onClick: () => navigate('jackpot') },
@@ -262,7 +262,7 @@ export const AccountScreen: React.FC = () => {
       </div>
 
       {/* Betting Display & Alerts Preferences (#32, #34, #40) */}
-      <div className="rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-3">
+      <div className="wp-card rounded-2xl p-4 space-y-3">
         <div className="text-sm font-black">{sw ? 'Mpangilio wa Muonekano na Taarifa' : 'Display & Alert Preferences'}</div>
 
         <div>
@@ -313,9 +313,9 @@ export const AccountScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => void togglePushAlerts()}
-            className={`rounded-lg px-3 py-1 text-[11px] font-black ${
+            className={`min-h-[34px] rounded-lg px-3 py-1 text-[11px] font-black transition ${
               pushAlertsEnabled
-                ? 'bg-[#16A34A] text-white'
+                ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                 : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)]'
             }`}
           >
@@ -325,7 +325,7 @@ export const AccountScreen: React.FC = () => {
       </div>
 
       {/* Security PIN Lock */}
-      <div className="rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-3">
+      <div className="wp-card rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold">
             <Lock className="h-4 w-4 text-[var(--wp-gold)]" />
@@ -363,7 +363,7 @@ export const AccountScreen: React.FC = () => {
               });
               showToast(sw ? 'Security PIN imehifadhiwa' : 'Security PIN saved');
             }}
-            className="rounded-lg bg-[var(--wp-primary)] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50"
+            className="wp-btn-primary min-h-[40px] rounded-lg px-4 py-2 text-xs disabled:opacity-50"
           >
             {sw ? 'Hifadhi' : 'Save'}
           </button>
@@ -371,7 +371,7 @@ export const AccountScreen: React.FC = () => {
       </div>
 
       {/* Active Device Sessions (#20) */}
-      <div className="rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-2.5">
+      <div className="wp-card rounded-2xl p-4 space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-2 text-sm font-bold">
             <Laptop className="h-4 w-4 text-[#38BDF8]" />
@@ -558,7 +558,7 @@ export const HelpScreen: React.FC = () => {
   ];
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-3 py-4 pb-24">
+    <div className="mx-auto max-w-2xl space-y-4 px-3 py-4 pb-28 lg:pb-10">
       <h1 className="text-lg font-black">{sw ? 'Msaada na Huduma kwa Wateja' : 'Help & Support Center'}</h1>
 
       <div className={`grid gap-2.5 ${phone ? 'grid-cols-3' : 'grid-cols-1'}`}>
@@ -664,7 +664,7 @@ export const AgentScreen: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('auth?mode=login')}
-          className="rounded-xl bg-[var(--wp-primary)] px-6 py-3 text-sm font-extrabold text-white"
+          className="wp-btn-primary min-h-[44px] rounded-xl px-6 py-3 text-sm"
         >
           {sw ? 'INGIA KWANZA' : 'LOG IN FIRST'}
         </button>
@@ -691,7 +691,7 @@ export const AgentScreen: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-3 py-4 pb-24">
+    <div className="mx-auto max-w-2xl space-y-4 px-3 py-4 pb-28 lg:pb-10">
       <button
         type="button"
         onClick={() => navigate('account')}
@@ -724,7 +724,7 @@ export const AgentScreen: React.FC = () => {
               refreshAll();
               showToast(sw ? `Promo Code imeamilishwa: ${code}` : `Promo Code activated: ${code}`);
             }}
-            className="w-full rounded-xl bg-[var(--wp-primary)] py-3 text-xs font-black text-white"
+            className="wp-btn-primary min-h-[44px] w-full rounded-xl py-3 text-xs"
           >
             {sw ? 'WASHA AKAUNTI YA WAKALA' : 'ACTIVATE AGENT ACCOUNT'}
           </button>
@@ -835,39 +835,39 @@ export const KycScreen: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 bg-[#131822] px-4 py-4 pb-24 text-white min-h-[82vh]">
+    <div className="mx-auto max-w-2xl space-y-4 px-4 py-4 pb-28 min-h-[82vh]">
       <button
         type="button"
         onClick={() => navigate('account')}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#94A3B8]"
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
       >
         <ArrowLeft className="h-4 w-4" />
         {sw ? 'Akaunti' : 'Account'}
       </button>
 
-      <div className="flex items-center justify-between">
+      <div className="wp-card rounded-2xl border-[var(--wp-primary)]/25 bg-gradient-to-br from-[#142019] via-[var(--wp-card)] to-[var(--wp-surface)] p-4 sm:p-5 flex items-center justify-between gap-3">
         <div>
-          <ShieldCheck className="h-8 w-8 text-[#B8F227]" />
-          <h1 className="mt-1 text-xl font-black">KYC Verification</h1>
-          <p className="text-xs text-[#94A3B8]">
+          <ShieldCheck className="h-8 w-8 text-[var(--wp-primary)]" />
+          <h1 className="mt-1 text-xl font-black text-[var(--wp-text)]">KYC Verification</h1>
+          <p className="text-xs text-[var(--wp-muted)]">
             {sw ? 'Uthibitisho wa kitambulisho chako.' : 'Verify your identity document to unlock higher payout limits.'}
           </p>
         </div>
-        <span className="rounded-lg border border-[#334155] bg-[#1C2331] px-3 py-1.5 text-xs font-extrabold text-[#B8F227]">
+        <span className="shrink-0 rounded-lg border border-[var(--wp-primary)]/30 bg-[var(--wp-primary)]/12 px-3 py-1.5 text-xs font-extrabold text-[var(--wp-primary)]">
           {kycInfo.kycStatus.toUpperCase()}
         </span>
       </div>
 
       {kycInfo.kycStatus === 'pending' && (
-        <div className="rounded-xl border border-[#334155] bg-[#1C2331] p-4 space-y-1">
-          <div className="font-bold">{sw ? 'Nyaraka zimepokelewa' : 'Documents Received'}</div>
-          <p className="text-xs text-[#94A3B8]">
+        <div className="wp-card rounded-2xl p-4 space-y-1">
+          <div className="font-bold text-[var(--wp-text)]">{sw ? 'Nyaraka zimepokelewa' : 'Documents Received'}</div>
+          <p className="text-xs text-[var(--wp-muted)]">
             {sw
               ? 'Nyaraka zako zinakaguliwa. Tafadhali subiri uamuzi wa admin.'
               : 'Your documents are under review. Please wait for verification approval.'}
           </p>
           {kycInfo.submittedAt && (
-            <div className="text-[11px] text-[#94A3B8]">
+            <div className="text-[11px] text-[var(--wp-muted)]">
               {sw ? 'Zimetumwa:' : 'Submitted:'} {TimeFormatter.statementDate(kycInfo.submittedAt)}
             </div>
           )}
@@ -875,9 +875,9 @@ export const KycScreen: React.FC = () => {
       )}
 
       {kycInfo.kycStatus === 'verified' && (
-        <div className="rounded-xl border border-[#B8F227] bg-[#1C2331] p-4 space-y-1">
-          <div className="font-bold text-[#B8F227]">{sw ? 'Akaunti imethibitishwa' : 'Account Verified'}</div>
-          <p className="text-xs text-[#94A3B8]">
+        <div className="wp-card rounded-2xl border-[var(--wp-primary)] bg-[var(--wp-primary)]/10 p-4 space-y-1">
+          <div className="font-bold text-[var(--wp-primary)]">{sw ? 'Akaunti imethibitishwa' : 'Account Verified'}</div>
+          <p className="text-xs text-[var(--wp-muted)]">
             {sw ? 'Uthibitisho wa kitambulisho chako umekamilika.' : 'Your identity verification is complete.'}
           </p>
         </div>
@@ -906,10 +906,10 @@ export const KycScreen: React.FC = () => {
                   setFrontPreview(null);
                   setBackPreview(null);
                 }}
-                className={`rounded-lg border py-2.5 text-xs font-extrabold ${
+                className={`min-h-[42px] rounded-xl border py-2.5 text-xs font-extrabold transition ${
                   docType === t.id
-                    ? 'border-[#B8F227] bg-[#B8F227] text-[#131822]'
-                    : 'border-[#334155] bg-[#1C2331] text-white'
+                    ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                    : 'border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-text)] hover:border-[var(--wp-primary)]/40'
                 }`}
               >
                 {t.label}
@@ -929,7 +929,7 @@ export const KycScreen: React.FC = () => {
                     ? 'Passport Number (e.g. AB123456)'
                     : 'Driving Licence Number'
               }
-              className="w-full rounded-lg border border-[#334155] bg-[#1C2331] px-3 py-2.5 text-sm text-white focus:border-[#B8F227] focus:outline-none"
+              className="wp-input min-h-[44px] w-full rounded-xl px-3 py-2.5 text-sm"
             />
             {formatCheck && (
               <p className={`mt-1 text-[11px] font-bold ${formatCheck.valid ? 'text-[#22C55E]' : 'text-[#F59E0B]'}`}>
@@ -938,8 +938,8 @@ export const KycScreen: React.FC = () => {
             )}
           </div>
 
-          <label className="block cursor-pointer rounded-xl border border-[#334155] bg-[#1C2331] p-4 text-center">
-            <span className="mb-2 block text-xs font-bold">
+          <label className="block cursor-pointer rounded-2xl border border-dashed border-[var(--wp-border)] bg-[var(--wp-surface)] p-5 text-center transition hover:border-[var(--wp-primary)]">
+            <span className="mb-2 block text-xs font-bold text-[var(--wp-text)]">
               {docType === 'passport'
                 ? sw ? 'Ukurasa wa picha ya pasipoti' : 'Passport Photo Page'
                 : sw ? 'Mbele ya Kitambulisho' : 'Front of ID Document'}
@@ -947,7 +947,7 @@ export const KycScreen: React.FC = () => {
             {frontPreview ? (
               <img src={frontPreview} alt="Front" className="mx-auto h-32 rounded-lg object-cover" />
             ) : (
-              <span className="text-xs text-[#94A3B8]">{sw ? 'Bofya kuchagua picha' : 'Tap to upload image'}</span>
+              <span className="text-xs text-[var(--wp-muted)]">{sw ? 'Bofya kuchagua picha' : 'Tap to upload image'}</span>
             )}
             <input
               type="file"
@@ -961,14 +961,14 @@ export const KycScreen: React.FC = () => {
           </label>
 
           {docType !== 'passport' && (
-            <label className="block cursor-pointer rounded-xl border border-[#334155] bg-[#1C2331] p-4 text-center">
-              <span className="mb-2 block text-xs font-bold">
+            <label className="block cursor-pointer rounded-2xl border border-dashed border-[var(--wp-border)] bg-[var(--wp-surface)] p-5 text-center transition hover:border-[var(--wp-primary)]">
+              <span className="mb-2 block text-xs font-bold text-[var(--wp-text)]">
                 {sw ? 'Nyuma ya Kitambulisho' : 'Back of ID Document'}
               </span>
               {backPreview ? (
                 <img src={backPreview} alt="Back" className="mx-auto h-32 rounded-lg object-cover" />
               ) : (
-                <span className="text-xs text-[#94A3B8]">{sw ? 'Bofya kuchagua picha' : 'Tap to upload image'}</span>
+                <span className="text-xs text-[var(--wp-muted)]">{sw ? 'Bofya kuchagua picha' : 'Tap to upload image'}</span>
               )}
               <input
                 type="file"
@@ -1002,7 +1002,7 @@ export const KycScreen: React.FC = () => {
               refreshAll();
               showToast(sw ? 'Nyaraka za KYC zimetumwa!' : 'KYC documents submitted!');
             }}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#B8F227] text-xs font-black text-[#131822]"
+            className="wp-btn-primary flex h-12 w-full items-center justify-center gap-2 rounded-xl text-xs"
           >
             <Upload className="h-4 w-4" />
             SUBMIT DOCUMENTS
@@ -1010,7 +1010,7 @@ export const KycScreen: React.FC = () => {
         </div>
       )}
 
-      <div className="flex items-start gap-2 text-xs text-[#94A3B8]">
+      <div className="flex items-start gap-2 text-xs text-[var(--wp-muted)]">
         <Lock className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
           {sw

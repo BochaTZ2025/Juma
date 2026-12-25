@@ -386,14 +386,14 @@ export const BootLoader: React.FC<{
     <>
       <main
         aria-label="Winpari Loading Screen"
-        className={`fixed inset-0 z-[9999] flex select-none flex-col items-center justify-center bg-[#0b0c0d] p-6 transition-all duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`fixed inset-0 z-[9999] flex select-none flex-col items-center justify-center bg-[#080D0B] p-6 transition-all duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           fadingOut ? 'pointer-events-none scale-[1.03] opacity-0' : 'opacity-100'
-        } bg-[radial-gradient(circle_at_50%_48%,#14171a_0%,#0b0c0d_65%)]`}
+        } bg-[radial-gradient(circle_at_50%_46%,#142019_0%,#0C1410_42%,#080D0B_75%)]`}
       >
         <div className="flex w-full max-w-[440px] -translate-y-[2vh] flex-col items-center justify-center gap-7">
           <div className="flex w-full items-center justify-center px-2">
             <WinpariWordmark
-              className="h-auto w-full max-w-[300px] sm:max-w-[340px] drop-shadow-[0_6px_24px_rgba(16,230,130,0.08)]"
+              className="h-auto w-full max-w-[300px] sm:max-w-[340px] drop-shadow-[0_6px_28px_rgba(0,217,130,0.16)]"
               pariColor="#ffffff"
               title="Winpari"
             />
@@ -419,10 +419,10 @@ export const BootLoader: React.FC<{
                   <span
                     className={`absolute h-[72%] w-[72%] rounded-full transition-all duration-[450ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
                       isActive
-                        ? 'scale-[0.2] bg-[#3d4042] opacity-0'
+                        ? 'scale-[0.2] bg-[#2a3b31] opacity-0'
                         : isNext
                           ? 'wp-slot-next-dot opacity-100'
-                          : 'bg-[#3d4042] opacity-100'
+                          : 'bg-[#2a3b31] opacity-100'
                     }`}
                   />
                   <span
@@ -430,7 +430,7 @@ export const BootLoader: React.FC<{
                       isActive
                         ? `scale-100 rotate-0 opacity-100 ${
                             icon.theme === 'emerald'
-                              ? 'drop-shadow-[0_0_8px_rgba(16,230,130,0.35)]'
+                              ? 'drop-shadow-[0_0_10px_rgba(0,217,130,0.42)]'
                               : 'drop-shadow-[0_0_6px_rgba(255,255,255,0.22)]'
                           }`
                         : 'scale-[0.35] -rotate-[35deg] opacity-0'
@@ -443,12 +443,12 @@ export const BootLoader: React.FC<{
             })}
           </div>
 
-          <div className="min-h-[18px] text-center text-xs tracking-[0.03em] text-white/48">
+          <div className="min-h-[18px] text-center text-xs font-medium tracking-[0.02em] text-[#9BAAA1]">
             {statusText}
           </div>
         </div>
 
-      <div className="pointer-events-none fixed bottom-[max(14px,env(safe-area-inset-bottom))] right-4 z-[10000] text-[11px] font-medium tracking-[0.02em] text-white/42">
+        <div className="pointer-events-none fixed bottom-[max(14px,env(safe-area-inset-bottom))] right-4 z-[10000] text-[11px] font-medium tracking-[0.02em] text-[#9BAAA1]/65">
           winpari v.182.4.0
         </div>
       </main>

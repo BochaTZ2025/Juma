@@ -183,6 +183,88 @@ export interface CashoutQuote {
   pendingLegs: number;
   lostLegs: number;
   cashoutPct: number;
+  quoteId?: string;
+  currency?: string;
+  createdAt?: string;
+  expiresAt?: string;
+  model?: 'provider' | 'server_fair_value';
+  eventStatuses?: Record<string, string>;
+}
+
+export interface SportsbookCashoutQuote {
+  quoteId: string;
+  betId: string;
+  userId: string;
+  currency: string;
+  fractionPct: number;
+  amount: number;
+  stake: number;
+  potentialReturn: number;
+  eligible: boolean;
+  reason: string;
+  model: 'provider' | 'server_fair_value';
+  marginPct: number;
+  legOddsSnapshot: Record<string, number>;
+  eventStatuses: Record<string, string>;
+  createdAt: string;
+  expiresAt: string;
+  used: boolean;
+}
+
+export interface SportsbookCashoutAuditRecord {
+  id: string;
+  betId: string;
+  betCode: string | null;
+  userId: string;
+  userPhoneMask: string;
+  quoteId: string | null;
+  idempotencyKey: string | null;
+  action: 'quote_issued' | 'quote_rejected' | 'accepted' | 'expired' | 'duplicate' | 'odds_changed' | 'failed' | 'refund' | 'manual_adjust';
+  currency: string;
+  stake: number;
+  quotedAmount: number;
+  settledAmount: number;
+  reason: string;
+  txRef: string | null;
+  actor: string;
+  createdAt: string;
+}
+
+export type WalletBucketCategory = 'deposits' | 'withdrawals' | 'bonuses' | 'winnings' | 'transfers' | 'adjustments';
+
+export interface WalletLedgerEntry {
+  id: string;
+  userId: string;
+  bucket: 'deposit' | 'withdrawal' | 'bonus' | 'winnings' | 'locked';
+  category: WalletBucketCategory;
+  direction: 'credit' | 'debit';
+  amount: number;
+  currency: string;
+  balanceBefore: number;
+  balanceAfter: number;
+  reference: string;
+  source: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface BettingErrorRecord {
+  id: string;
+  userId: string | null;
+  code: string;
+  message: string;
+  stake: number;
+  currency: string;
+  createdAt: string;
+}
+
+export interface AudioErrorRecord {
+  id: string;
+  game: string;
+  asset: string;
+  message: string;
+  userAgent: string;
+  createdAt: string;
 }
 
 export interface SavedSlip {
@@ -280,6 +362,63 @@ export interface CasinoGame {
   rtp?: string;
   ribbon?: string;
   htmlAsset?: string;
+  maintenanceMode?: boolean;
+  displayOrder?: number;
+  minBet?: number;
+  maxBet?: number;
+  maxWin?: number;
+  isInHouse?: boolean;
+  isNew?: boolean;
+  isPopular?: boolean;
+  engineType?: 'html5' | 'server_react' | 'crash_ws';
+  rulesSummary?: string;
+}
+
+export interface CasinoLedgerEntry {
+  id: string;
+  roundId: string;
+  userId: string;
+  userPhoneMask?: string;
+  gameId: string;
+  gameName: string;
+  currency: string;
+  stake: number;
+  multiplier: number;
+  payout: number;
+  netResult: number;
+  outcome: 'win' | 'loss' | 'push' | 'refund';
+  status: 'settled' | 'refunded' | 'open';
+  summary: string;
+  balanceBefore: number;
+  balanceAfter: number;
+  serverSeedHash: string;
+  serverSeed?: string | null;
+  clientSeed: string;
+  nonce: number;
+  idempotencyKey?: string | null;
+  createdAt: string;
+  settledAt: string;
+}
+
+export interface CasinoSuspiciousEvent {
+  id: string;
+  userId: string;
+  userPhoneMask: string;
+  gameId: string;
+  roundId: string;
+  reason: string;
+  severity: 'low' | 'medium' | 'high';
+  detail: string;
+  createdAt: string;
+}
+
+export interface CasinoFairSeeds {
+  serverSeedHash: string;
+  clientSeed: string;
+  nonce: number;
+  previousServerSeed?: string | null;
+  previousServerSeedHash?: string | null;
+  previousClientSeed?: string | null;
 }
 
 export interface Promotion {
@@ -377,6 +516,10 @@ export interface WalletInfo {
   balance: number;
   bonusBalance: number;
   lockedBalance: number;
+  depositBalance?: number;
+  withdrawalBalance?: number;
+  winningsBalance?: number;
+  totalAccountValue?: number;
   currency: string;
   withdrawalUnlocked: boolean;
   country: string;
@@ -458,13 +601,20 @@ export interface FreeBetVoucher {
 
 export interface CasinoPlayRecord {
   id: string;
+  roundId?: string;
   gameId: string;
   gameName: string;
   stake: number;
   multiplier: number;
   payout: number;
+  netResult?: number;
   outcome: 'win' | 'loss' | 'push';
+  status?: 'settled' | 'refunded' | 'open';
   summary: string;
+  serverSeedHash?: string;
+  serverSeed?: string | null;
+  clientSeed?: string;
+  nonce?: number;
   createdAt: string;
 }
 
@@ -750,6 +900,50 @@ export interface TronDepositSubmission {
   createdAt: string;
 }
 
+export interface CountryPaymentAgent {
+  id: string;
+  country: string;
+  currency: string;
+  agentName: string;
+  providerName: string;
+  accountName: string;
+  accountNumber: string;
+  phone?: string;
+  minAmount: number;
+  maxAmount: number;
+  instructions: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentDepositSubmission {
+  id: string;
+  userId: string;
+  userPhone: string;
+  agentId: string;
+  agentName: string;
+  providerName: string;
+  accountNameUsed: string;
+  accountNumberUsed: string;
+  country: string;
+  currency: string;
+  amount: number;
+  usdAmount: number;
+  senderName: string;
+  reference: string;
+  screenshotDataUrl: string;
+  note: string;
+  promoCode?: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  creditedAmount?: number | null;
+  bonusAwarded?: number | null;
+  createdAt: string;
+}
+
 export interface AdminPlatformConfig {
   maintenanceMode: boolean;
   maintenanceMessage: string;
@@ -772,6 +966,43 @@ export interface AdminJackpotPoolConfig {
   matchIds: string[];
   results: Record<string, '1' | 'X' | '2'>;
   settledAt?: string | null;
+}
+
+export type BannerPlacement =
+  | 'homepage'
+  | 'sports'
+  | 'live'
+  | 'casino'
+  | 'aviator'
+  | 'jackpot'
+  | 'promotions';
+
+export const BANNER_PLACEMENTS: ReadonlyArray<{ id: BannerPlacement; label: string; labelSw: string }> = [
+  { id: 'homepage', label: 'Homepage', labelSw: 'Nyumbani' },
+  { id: 'sports', label: 'Sports', labelSw: 'Michezo' },
+  { id: 'live', label: 'Live', labelSw: 'Moja kwa Moja' },
+  { id: 'casino', label: 'Casino', labelSw: 'Kasino' },
+  { id: 'aviator', label: 'Aviator', labelSw: 'Aviator' },
+  { id: 'jackpot', label: 'Jackpot', labelSw: 'Jackpot' },
+  { id: 'promotions', label: 'Promotions', labelSw: 'Promosheni' },
+];
+
+export interface PromoBanner {
+  id: string;
+  title: string;
+  description: string;
+  image_url: string;
+  mobile_image_url: string | null;
+  destination_url: string;
+  placement: BannerPlacement;
+  display_order: number;
+  is_active: boolean;
+  start_at: string | null;
+  expires_at: string | null;
+  impressions: number;
+  clicks: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export function isSessionAdmin(session: AuthSession | null | undefined): boolean {

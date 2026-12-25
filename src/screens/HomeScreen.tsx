@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
+  ChevronLeft,
   ChevronRight,
   Flame,
   LayoutGrid,
@@ -36,6 +37,7 @@ import {
   MatchSkeletonList,
   TeamBadge,
 } from '../components/MatchComponents';
+import { BannerCarousel } from '../components/BannerCarousel';
 import { Footer } from '../components/Footer';
 
 type QuickAccessTab = 'highlights' | 'live' | 'today' | 'results';
@@ -65,7 +67,7 @@ export const HomeScreen: React.FC = () => {
   const activeCountryCode = session?.country || detectDefaultCountryCode();
   const activeCurrency = session?.currency || getCountryByCode(activeCountryCode).currency;
   const megaJackpotLocal = CurrencyConverter.convertFromTzs(100_000_000, activeCurrency);
-  const trustedBadge = CountryHelper.trustedBadge(activeCountryCode, lang);
+  const trustedBadge = CountryHelper.trustedBadge(session?.country || null, lang);
   const [heroIdx, setHeroIdx] = useState(0);
   const [quickTab, setQuickTab] = useState<QuickAccessTab>('highlights');
   const [sportTab, setSportTab] = useState('all');
@@ -187,72 +189,96 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <div className="space-y-4 px-3 pt-3 lg:px-0 lg:pt-0">
-      {/* Hero Banner Carousel */}
-      <div className="relative h-48 overflow-hidden rounded-2xl border border-[var(--wp-border)] bg-[#0F1622] shadow-sm sm:h-52">
-        <img
-          src={slides[heroIdx % slides.length]}
-          alt="WinPari Sportsbook"
-          className="h-full w-full object-cover opacity-70 transition duration-500"
-        />
-        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-r from-black/85 via-black/50 to-transparent p-4 sm:p-5">
-          <p className="text-[11px] font-semibold tracking-wide text-[#FDE047] drop-shadow-sm">
-            100% Welcome Bonus · {trustedBadge}
-          </p>
-          <h1 className="mt-1 max-w-xl text-balance text-lg font-extrabold leading-tight text-white sm:text-2xl">
-            {sw ? siteSettings.tagline : siteSettings.taglineEn}
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => navigate('aviator')}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#10e682] px-4 text-xs font-extrabold text-[#0b0c0d] transition hover:bg-[#00d97e] whitespace-nowrap"
-            >
-              <Plane className="h-4 w-4" />
-              Play Aviator
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('jackpot')}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/25 bg-black/40 px-3.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-black/55 whitespace-nowrap"
-            >
-              <Trophy className="h-3.5 w-3.5 text-[#FDE047]" />
-              {(() => {
-                const compactVal =
-                  megaJackpotLocal >= 1_000_000
-                    ? `${Number((megaJackpotLocal / 1_000_000).toFixed(megaJackpotLocal % 1_000_000 === 0 ? 0 : 1))}M`
-                    : megaJackpotLocal >= 1_000
-                      ? `${Number((megaJackpotLocal / 1_000).toFixed(megaJackpotLocal % 1_000 === 0 ? 0 : 1))}K`
-                      : MoneyFormatter.money(megaJackpotLocal, activeCurrency);
-                return megaJackpotLocal >= 1_000
-                  ? `Jackpot: ${compactVal} ${activeCurrency}`
-                  : `Jackpot: ${compactVal}`;
-              })()}
-            </button>
+      {/* Hero Banner Carousel (Live Admin Banners with Fallback Hero) */}
+      <BannerCarousel
+        placement="homepage"
+        variant="hero"
+        fallback={
+          <div className="group relative h-52 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#080D0B] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.85)] sm:h-56">
+            <img
+              src={slides[heroIdx % slides.length]}
+              alt="WinPari Sportsbook"
+              className="h-full w-full object-cover opacity-65 transition duration-500"
+            />
+            <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-r from-[#080D0B]/95 via-[#080D0B]/70 to-[#00D982]/12 p-4 sm:p-6">
+              <div className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-[#00D982]/35 bg-[#00D982]/12 px-2.5 py-1 text-[11px] font-bold tracking-wide text-[#20F59A]">
+                <span>100% Welcome Bonus · {trustedBadge}</span>
+              </div>
+              <h1 className="mt-2 max-w-xl text-balance text-xl font-black leading-tight tracking-tight text-white sm:text-2xl lg:text-[26px]">
+                {sw ? siteSettings.tagline : siteSettings.taglineEn}
+              </h1>
+              <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => navigate('aviator')}
+                  className="wp-btn-primary inline-flex h-10 items-center gap-1.5 whitespace-nowrap px-4 text-xs"
+                >
+                  <Plane className="h-4 w-4" />
+                  Play Aviator
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('jackpot')}
+                  className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/18 bg-[#101914]/80 px-3.5 text-xs font-bold text-white backdrop-blur-sm transition hover:border-[#00D982]/45 hover:bg-[#142019]"
+                >
+                  <Trophy className="h-3.5 w-3.5 text-[#20F59A]" />
+                  {(() => {
+                    const compactVal =
+                      megaJackpotLocal >= 1_000_000
+                        ? `${Number((megaJackpotLocal / 1_000_000).toFixed(megaJackpotLocal % 1_000_000 === 0 ? 0 : 1))}M`
+                        : megaJackpotLocal >= 1_000
+                          ? `${Number((megaJackpotLocal / 1_000).toFixed(megaJackpotLocal % 1_000 === 0 ? 0 : 1))}K`
+                          : MoneyFormatter.money(megaJackpotLocal, activeCurrency);
+                    return megaJackpotLocal >= 1_000
+                      ? `Jackpot: ${compactVal} ${activeCurrency}`
+                      : `Jackpot: ${compactVal}`;
+                  })()}
+                </button>
+              </div>
+            </div>
+            {slides.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setHeroIdx((i) => (i - 1 + slides.length) % slides.length)}
+                  aria-label="Previous slide"
+                  className="absolute left-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#080D0B]/70 text-white backdrop-blur-sm transition hover:border-[#00D982]/60 hover:text-[#20F59A] sm:opacity-0 sm:group-hover:opacity-100"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeroIdx((i) => (i + 1) % slides.length)}
+                  aria-label="Next slide"
+                  className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#080D0B]/70 text-white backdrop-blur-sm transition hover:border-[#00D982]/60 hover:text-[#20F59A] sm:opacity-0 sm:group-hover:opacity-100"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                <div className="absolute bottom-3.5 right-4 flex gap-1.5">
+                  {slides.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setHeroIdx(idx)}
+                      className={`h-1.5 rounded-full transition-all ${
+                        idx === heroIdx ? 'w-5 bg-[#00D982]' : 'w-1.5 bg-white/40'
+                      }`}
+                      aria-label={`Slide ${idx + 1}`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
-        </div>
-        {slides.length > 1 && (
-          <div className="absolute bottom-3.5 right-4 flex gap-1.5">
-            {slides.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setHeroIdx(idx)}
-                className={`h-1.5 rounded-full transition-all ${
-                  idx === heroIdx ? 'w-5 bg-[#EAB308]' : 'w-1.5 bg-white/45'
-                }`}
-                aria-label={`Slide ${idx + 1}`}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+        }
+      />
 
       {/* 4 Quick Summary Tiles */}
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
-          { label: 'Featured', count: summary.featuredCount, onClick: () => { setQuickTab('highlights'); setSportTab('all'); }, icon: Flame, accent: 'text-[var(--wp-gold)]', isLiveTile: false },
-          { label: 'Upcoming', count: summary.upcomingCount, onClick: () => navigate('upcoming'), icon: Trophy, accent: 'text-[var(--wp-success)]', isLiveTile: false },
-          { label: 'In 6h', count: summary.upcoming6hCount, onClick: () => navigate('upcoming?window=6h'), icon: Sparkles, accent: 'text-sky-500', isLiveTile: false },
+          { label: 'Featured', count: summary.featuredCount, onClick: () => { setQuickTab('highlights'); setSportTab('all'); }, icon: Flame, accent: 'text-[var(--wp-primary)]', isLiveTile: false },
+          { label: 'Upcoming', count: summary.upcomingCount, onClick: () => navigate('upcoming'), icon: Trophy, accent: 'text-[#20F59A]', isLiveTile: false },
+          { label: 'In 6h', count: summary.upcoming6hCount, onClick: () => navigate('upcoming?window=6h'), icon: Sparkles, accent: 'text-sky-400', isLiveTile: false },
           { label: 'Live Now', count: summary.liveCount, onClick: () => navigate('live'), icon: Radio, accent: 'text-[var(--wp-live)]', isLiveTile: true },
         ].map((tile) => {
           const Icon = tile.icon;
@@ -261,17 +287,15 @@ export const HomeScreen: React.FC = () => {
               key={tile.label}
               type="button"
               onClick={tile.onClick}
-              className={`flex min-h-[70px] flex-col items-center justify-center rounded-xl border bg-[var(--wp-surface)] p-2.5 text-center transition ${
-                tile.isLiveTile
-                  ? 'border-red-500/45 shadow-[0_0_16px_rgba(239,68,68,0.14)] hover:border-red-500/70'
-                  : 'border-[var(--wp-border)] hover:border-[var(--wp-primary)]/60'
+              className={`wp-card-interactive flex min-h-[76px] flex-col items-center justify-center p-2.5 text-center ${
+                tile.isLiveTile ? 'border-red-500/40 hover:border-red-500/70' : ''
               }`}
             >
               <Icon className={`h-4 w-4 ${tile.accent}`} />
-              <span className="mt-1 text-base font-extrabold tabular-nums text-[var(--wp-text)]">
+              <span className="wp-tabular mt-1 text-lg font-black text-[var(--wp-text)]">
                 {isLoadingFeed && activeMatches.length === 0 ? '—' : tile.count}
               </span>
-              <span className={`text-[11px] sm:text-xs font-semibold ${tile.isLiveTile ? 'text-red-400' : 'text-[var(--wp-muted)]'}`}>
+              <span className={`text-[11px] font-semibold ${tile.isLiveTile ? 'text-red-400' : 'text-[var(--wp-muted)]'}`}>
                 {tile.label}
               </span>
             </button>
@@ -283,8 +307,8 @@ export const HomeScreen: React.FC = () => {
       {boostedAccas.length > 0 && quickTab === 'highlights' && (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-[var(--wp-gold-text)]">
-              <Zap className="h-4 w-4 text-[var(--wp-gold)]" />
+            <h2 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--wp-primary)]">
+              <Zap className="h-4 w-4" />
               Daily Odds Boosts
             </h2>
           </div>
@@ -292,16 +316,16 @@ export const HomeScreen: React.FC = () => {
             {boostedAccas.map((acca) => (
               <div
                 key={acca.id}
-                className="w-72 shrink-0 space-y-2.5 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3.5 text-[var(--wp-text)]"
+                className="wp-card-interactive w-72 shrink-0 space-y-2.5 p-3.5 text-[var(--wp-text)]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-extrabold text-[var(--wp-text)]">{acca.title}</span>
-                  <span className="shrink-0 font-mono text-xs font-extrabold text-[var(--wp-success)] tabular-nums">
+                  <span className="wp-tabular shrink-0 rounded-md bg-[var(--wp-primary)]/14 px-2 py-0.5 font-mono text-xs font-black text-[var(--wp-primary)]">
                     @{acca.boostedOdds.toFixed(2)}
                   </span>
                 </div>
                 <p className="text-[11px] text-[var(--wp-muted)]">{acca.subtitle}</p>
-                <div className="space-y-1 border-t border-[var(--wp-border)]/70 pt-2 text-[11px]">
+                <div className="space-y-1 border-t border-[var(--wp-border)] pt-2 text-[11px]">
                   {acca.selections.map((s) => (
                     <div key={s.oddId} className="flex justify-between gap-2 truncate">
                       <span className="truncate text-[var(--wp-muted)]">{s.matchLabel}</span>
@@ -317,7 +341,7 @@ export const HomeScreen: React.FC = () => {
                     showToast(`${acca.title} added to Betslip!`);
                     navigate('betslip');
                   }}
-                  className="h-9 w-full rounded-lg bg-[var(--wp-primary)] text-xs font-extrabold text-white transition hover:brightness-110"
+                  className="wp-btn-primary h-9.5 w-full text-xs"
                 >
                   Add to Betslip
                 </button>
@@ -375,16 +399,16 @@ export const HomeScreen: React.FC = () => {
                 setSportTab(s.id);
                 setLeagueChipId('all');
               }}
-              className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition whitespace-nowrap ${
+              className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition ${
                 sportTab === s.id
-                  ? 'bg-[var(--wp-primary)] text-white'
-                  : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
+                  ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                  : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:border-[var(--wp-primary)]/35 hover:text-[var(--wp-text)]'
               }`}
             >
               <span>{s.label}</span>
               <span
-                className={`text-[11px] font-semibold tabular-nums ${
-                  sportTab === s.id ? 'text-white/80' : 'text-[var(--wp-muted)]'
+                className={`wp-tabular text-[11px] font-bold ${
+                  sportTab === s.id ? 'text-[var(--wp-primary-fg)]/75' : 'text-[var(--wp-muted)]'
                 }`}
               >
                 {s.total}
@@ -405,14 +429,14 @@ export const HomeScreen: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setQuickTab(tab.id)}
-              className={`flex min-h-[40px] items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold transition whitespace-nowrap ${
+              className={`flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition ${
                 quickTab === tab.id
-                  ? 'bg-[var(--wp-surface-variant)] text-[var(--wp-text)] shadow-xs ring-1 ring-[var(--wp-border)]'
+                  ? 'bg-[var(--wp-card)] text-[var(--wp-primary)] ring-1 ring-[var(--wp-primary)]/35'
                   : 'text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
               }`}
             >
               <span className="truncate">{tab.label}</span>
-              <span className="text-[11px] opacity-75 tabular-nums">{tab.count}</span>
+              <span className="wp-tabular text-[11px] opacity-80">{tab.count}</span>
             </button>
           ))}
         </div>
@@ -425,9 +449,9 @@ export const HomeScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setOnlyFavorites((v) => !v)}
-                  className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-3 font-semibold whitespace-nowrap transition ${
+                  className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 font-semibold transition ${
                     onlyFavorites
-                      ? 'bg-[var(--wp-primary)] text-white'
+                      ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                       : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
                   }`}
                 >
@@ -437,7 +461,7 @@ export const HomeScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setLeagueChipId('all')}
-                  className={`h-9 shrink-0 rounded-lg px-3 font-semibold whitespace-nowrap transition ${
+                  className={`h-9 shrink-0 whitespace-nowrap rounded-lg px-3 font-semibold transition ${
                     leagueChipId === 'all'
                       ? 'bg-[var(--wp-text)] text-[var(--wp-bg)]'
                       : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
@@ -450,9 +474,9 @@ export const HomeScreen: React.FC = () => {
                     key={g.league.id}
                     type="button"
                     onClick={() => setLeagueChipId(leagueChipId === g.league.id ? 'all' : g.league.id)}
-                    className={`h-9 shrink-0 rounded-lg px-3 font-semibold whitespace-nowrap transition ${
+                    className={`h-9 shrink-0 whitespace-nowrap rounded-lg px-3 font-semibold transition ${
                       leagueChipId === g.league.id
-                        ? 'bg-[var(--wp-primary)] text-white'
+                        ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                         : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
                     }`}
                   >
@@ -522,9 +546,9 @@ export const HomeScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCompactTableView(!compactTableView)}
-                className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-3 font-semibold whitespace-nowrap transition ${
+                className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 font-semibold transition ${
                   compactTableView
-                    ? 'bg-[var(--wp-primary)] text-white'
+                    ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                     : 'bg-[var(--wp-surface-variant)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
                 }`}
                 title="Toggle Card / Compact Table View"

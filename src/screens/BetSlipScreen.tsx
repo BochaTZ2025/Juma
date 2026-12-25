@@ -98,6 +98,15 @@ export const BetSlipScreen: React.FC = () => {
   const [shareCode, setShareCode] = useState<string | null>(null);
   const [busyPlace, setBusyPlace] = useState(false);
   const [oddsAlerts, setOddsAlerts] = useState<string[]>([]);
+  const [confirmedReceipt, setConfirmedReceipt] = useState<{
+    betCode: string;
+    verificationCode: string;
+    stake: number;
+    totalOdds: number;
+    finalPayout: number;
+    legsCount: number;
+    placedAt: string;
+  } | null>(null);
   const qrInputRef = useRef<HTMLInputElement | null>(null);
 
   const { matchesById, matchesByTeams } = useMemo(() => {
@@ -325,14 +334,6 @@ export const BetSlipScreen: React.FC = () => {
         return;
       }
 
-      if (res.status === 401) {
-        localEngine.signOut();
-        refreshAll();
-        showToast(sw ? 'Muda wa akaunti umekwisha. Tafadhali ingia tena.' : 'Your session expired. Please sign in again to place your bet.');
-        navigate('auth?mode=login');
-        return;
-      }
-
       if (!res.ok || !data.ok || !data.bet) {
         if (data.updatedSelections && Array.isArray(data.updatedSelections)) {
           const diffs: string[] = [];
@@ -354,15 +355,23 @@ export const BetSlipScreen: React.FC = () => {
         selectedVoucher?.id ?? null
       );
       setOddsAlerts([]);
+      setConfirmedReceipt({
+        betCode: String(data.bet.betCode || data.bet.id.slice(0, 8)),
+        verificationCode: String(data.bet.verificationCode || ''),
+        stake: Number(data.bet.stake || effectiveStake),
+        totalOdds: Number(data.bet.totalOdds || payout.totalOdds),
+        finalPayout: Number(data.bet.finalPayout || payout.payout),
+        legsCount: Array.isArray(data.bet.legs) ? data.bet.legs.length : selections.length,
+        placedAt: String(data.bet.placedAt || new Date().toISOString()),
+      });
       clearSelections();
       setSelectedVoucherId(null);
       refreshAll();
       showToast(
         sw
           ? `Tiketi #${data.bet.betCode} imethibitishwa!`
-          : `Ticket #${data.bet.betCode} confirmed!`
+          : `Bet placed successfully! Ticket #${data.bet.betCode}`
       );
-      navigate('my-bets');
     } catch (err) {
       showToast(err instanceof Error ? err.message : sw ? 'Imeshindikana' : 'Bet failed');
     } finally {
@@ -428,7 +437,7 @@ export const BetSlipScreen: React.FC = () => {
       </div>
 
       {/* Mode Tabs */}
-      <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-1">
+      <div className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-1">
         {[
           { mode: BetMode.SINGLE, label: 'Single' },
           { mode: BetMode.MULTIPLE, label: 'Multiple' },
@@ -441,14 +450,71 @@ export const BetSlipScreen: React.FC = () => {
             onClick={() => setBetMode(m.mode)}
             className={`min-h-[40px] rounded-lg py-2 text-xs font-extrabold transition ${
               betMode === m.mode
-                ? 'bg-[var(--wp-primary)] text-white shadow-xs'
-                : 'text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
+                ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] shadow-xs'
+                : 'text-[var(--wp-muted)] hover:bg-[var(--wp-surface-variant)] hover:text-[var(--wp-text)]'
             }`}
           >
             {m.label}
           </button>
         ))}
       </div>
+
+      {confirmedReceipt && (
+        <div className="wp-card wp-animate-confirm border border-[var(--wp-primary)]/45 bg-[var(--wp-primary)]/10 p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-black text-[var(--wp-primary)]">
+              <CheckCircle2 className="h-5 w-5" />
+              Bet Placed Successfully
+            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmedReceipt(null)}
+              className="text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
+              aria-label="Dismiss receipt"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            <div>
+              <div className="text-[var(--wp-muted)]">Reference</div>
+              <div className="font-mono font-black">#{confirmedReceipt.betCode}</div>
+            </div>
+            <div>
+              <div className="text-[var(--wp-muted)]">Accepted Odds</div>
+              <div className="font-black tabular-nums">{confirmedReceipt.totalOdds.toFixed(2)}</div>
+            </div>
+            <div>
+              <div className="text-[var(--wp-muted)]">Stake</div>
+              <div className="font-black tabular-nums">{currency} {MoneyFormatter.tsh(confirmedReceipt.stake)}</div>
+            </div>
+            <div>
+              <div className="text-[var(--wp-muted)]">Potential Return</div>
+              <div className="font-black text-[var(--wp-primary)] tabular-nums">{currency} {MoneyFormatter.tsh(confirmedReceipt.finalPayout)}</div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(confirmedReceipt.betCode);
+                showToast(`Reference copied: ${confirmedReceipt.betCode}`);
+              }}
+              className="wp-btn-secondary inline-flex h-9 items-center gap-1.5 px-3 text-xs"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              Copy Ref
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('my-bets')}
+              className="wp-btn-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs"
+            >
+              View in My Bets
+            </button>
+          </div>
+        </div>
+      )}
 
       {selections.length === 0 ? (
         <div className="space-y-4">
@@ -469,7 +535,7 @@ export const BetSlipScreen: React.FC = () => {
                 type="button"
                 onClick={() => handleLoadCode(bookingCodeInput)}
                 disabled={!bookingCodeInput.trim()}
-                className="min-h-[44px] whitespace-nowrap rounded-lg bg-[var(--wp-primary)] px-4 text-xs font-extrabold text-white disabled:opacity-50"
+                className="wp-btn-primary min-h-[44px] whitespace-nowrap px-4 text-xs disabled:opacity-50"
               >
                 {sw ? 'Pakia' : 'Load'}
               </button>
@@ -516,10 +582,12 @@ export const BetSlipScreen: React.FC = () => {
             )}
           </div>
 
-          <div className="rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-10 text-center space-y-3">
-            <Bookmark className="mx-auto h-10 w-10 text-[var(--wp-muted)]" />
+          <div className="wp-card space-y-3 p-10 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-bg)] text-[var(--wp-primary)]">
+              <Bookmark className="h-6 w-6" />
+            </div>
             <div className="text-base font-black">{sw ? 'Mkeka wako hauna mechi' : 'Your betslip is empty'}</div>
-            <p className="mx-auto max-w-sm text-xs text-[var(--wp-muted)]">
+            <p className="mx-auto max-w-sm text-xs leading-relaxed text-[var(--wp-muted)]">
               {sw
                 ? 'Chagua odds kutoka ukurasa wa Sports au Live ili kuanza kuweka dau na kuona muda wa mechi au matokeo ya moja kwa moja.'
                 : 'Tap any odds from Sports or Live to build your ticket and track live match scores.'}
@@ -527,7 +595,7 @@ export const BetSlipScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('home')}
-              className="min-h-[44px] rounded-xl bg-[var(--wp-primary)] px-6 py-2.5 text-xs font-extrabold text-white"
+              className="wp-btn-primary min-h-[44px] px-6 py-2.5 text-xs"
             >
               {sw ? 'Chagua Mechi' : 'Browse Matches'}
             </button>
@@ -590,7 +658,7 @@ export const BetSlipScreen: React.FC = () => {
             )}
 
             {/* Ticket Selections List */}
-            <div className="overflow-hidden rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] divide-y divide-[var(--wp-border)]">
+            <div className="wp-card divide-y divide-[var(--wp-border)] overflow-hidden">
               {selections.map((sel, index) => {
                 const liveMatch = resolveLiveMatchForSelection(sel, matchesById, matchesByTeams);
                 const isLive = Boolean(liveMatch && MatchFilterHelper.isLive(liveMatch));
@@ -768,7 +836,7 @@ export const BetSlipScreen: React.FC = () => {
                         onClick={() => setSelectedSystemK(opt.k)}
                         className={`min-h-[40px] rounded-lg px-3.5 text-xs font-bold transition ${
                           activeSystemOption?.k === opt.k
-                            ? 'bg-[var(--wp-primary)] text-white'
+                            ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
                             : 'border border-[var(--wp-border)] bg-[var(--wp-surface-variant)]'
                         }`}
                       >
@@ -781,14 +849,14 @@ export const BetSlipScreen: React.FC = () => {
             )}
 
             {/* Generated 5-Char Booking Code + Loader / QR Scan */}
-            <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3.5 space-y-3">
+            <div className="wp-card space-y-3 p-3.5">
               {activeBookingCode && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAB308]/40 bg-[#EAB308]/10 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--wp-primary)]/35 bg-[var(--wp-primary)]/10 px-3.5 py-2.5">
                   <div>
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--wp-muted)]">
                       {sw ? 'Booking Code Yako (Herufi & Namba 5)' : 'Your Booking Code'}
                     </div>
-                    <div className="font-mono text-xl font-black tracking-widest text-[var(--wp-gold)]">
+                    <div className="font-mono text-xl font-black tracking-widest text-[var(--wp-primary)]">
                       {activeBookingCode}
                     </div>
                   </div>
@@ -800,15 +868,15 @@ export const BetSlipScreen: React.FC = () => {
                         navigator.clipboard?.writeText(code);
                         showToast(sw ? `Booking code imenakiliwa: ${code}` : `Booking code copied: ${code}`);
                       }}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[var(--wp-surface)] px-2.5 text-xs font-extrabold text-[var(--wp-text)] border border-[var(--wp-border)] hover:border-[var(--wp-gold)]"
+                      className="wp-btn-secondary inline-flex min-h-[36px] items-center gap-1 px-2.5 text-xs"
                     >
-                      <Copy className="h-3.5 w-3.5 text-[var(--wp-gold)]" />
+                      <Copy className="h-3.5 w-3.5 text-[var(--wp-primary)]" />
                       {sw ? 'Nakili' : 'Copy'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setShareCode(ensureBookingCode())}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[var(--wp-primary)] px-2.5 text-xs font-extrabold text-white"
+                      className="wp-btn-primary inline-flex min-h-[36px] items-center gap-1 px-2.5 text-xs"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                       {sw ? 'Shiriki / QR' : 'Share'}
@@ -835,13 +903,13 @@ export const BetSlipScreen: React.FC = () => {
                   value={bookingCodeInput}
                   onChange={(e) => setBookingCodeInput(e.target.value.toUpperCase())}
                   placeholder={sw ? 'Pakia Booking Code (mf. WXHT5)' : 'Load Booking Code (e.g. WXHT5)'}
-                  className="min-h-[44px] flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 py-2 text-xs font-bold focus:border-[var(--wp-primary)] focus:outline-none"
+                  className="wp-input min-h-[44px] flex-1 px-3 py-2 text-xs font-bold"
                 />
                 <button
                   type="button"
                   onClick={() => handleLoadCode(bookingCodeInput)}
                   disabled={!bookingCodeInput.trim()}
-                  className="min-h-[44px] whitespace-nowrap rounded-lg bg-[var(--wp-primary)] px-3.5 text-xs font-extrabold text-white disabled:opacity-50"
+                  className="wp-btn-primary min-h-[44px] whitespace-nowrap px-3.5 text-xs disabled:opacity-50"
                 >
                   {sw ? 'Pakia' : 'Load'}
                 </button>
@@ -907,7 +975,7 @@ export const BetSlipScreen: React.FC = () => {
                         type="button"
                         onClick={() => setSelectedVoucherId(active ? null : v.id)}
                         className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-bold ${
-                          active ? 'bg-[#16A34A] text-white' : 'bg-[var(--wp-surface)] text-[var(--wp-text)]'
+                          active ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]' : 'bg-[var(--wp-surface)] text-[var(--wp-text)]'
                         }`}
                       >
                         {v.title} ({currency} {MoneyFormatter.intComma(v.amount)})
@@ -919,7 +987,7 @@ export const BetSlipScreen: React.FC = () => {
             )}
 
             {/* Ticket Summary & Stake Card */}
-            <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-3.5">
+            <div className="wp-card space-y-3.5 p-4">
               {/* Ticket Top Metrics */}
               <div className="grid grid-cols-3 divide-x divide-[var(--wp-border)] rounded-lg border border-[var(--wp-border)] bg-[var(--wp-bg)] py-2 text-center">
                 <div className="px-2">
@@ -1025,10 +1093,10 @@ export const BetSlipScreen: React.FC = () => {
                       type="button"
                       disabled={selectedVoucher != null}
                       onClick={() => setStake(qs)}
-                      className={`min-h-[40px] rounded-lg py-1.5 text-xs font-bold tabular-nums transition ${
+                      className={`wp-tabular min-h-[40px] rounded-lg py-1.5 text-xs font-bold transition ${
                         stake === qs
-                          ? 'bg-[var(--wp-primary)] text-white'
-                          : 'bg-[var(--wp-surface-variant)] text-[var(--wp-text)] hover:bg-[var(--wp-border)]/40'
+                          ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                          : 'bg-[var(--wp-bg)] text-[var(--wp-text)] border border-[var(--wp-border)] hover:border-[var(--wp-primary)]/40'
                       }`}
                     >
                       {MoneyFormatter.intComma(qs)}
@@ -1114,7 +1182,7 @@ export const BetSlipScreen: React.FC = () => {
                     type="button"
                     disabled={busyPlace || stakeError != null || (!selectedVoucher && effectiveStake > balance)}
                     onClick={() => void handlePlaceBet()}
-                    className="h-12 w-full rounded-xl bg-[var(--wp-primary)] text-sm font-black tracking-wide text-white shadow transition hover:brightness-110 disabled:opacity-50"
+                    className="wp-btn-primary h-12 w-full text-sm tracking-wide disabled:opacity-50"
                   >
                     {busyPlace
                       ? sw ? 'INAWEKWA…' : 'PLACING BET…'
@@ -1182,7 +1250,7 @@ export const BetSlipScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('auth?mode=login')}
-                    className="h-12 w-full rounded-xl bg-[var(--wp-primary)] text-sm font-black text-white"
+                    className="wp-btn-primary h-12 w-full text-sm"
                   >
                     {sw ? 'INGIA ILI KUWEKA DAU' : 'LOG IN TO PLACE BET'}
                   </button>
@@ -1257,7 +1325,7 @@ export const BetSlipScreen: React.FC = () => {
                   saveQuickStakes(parsed);
                   setShowEditPresets(false);
                 }}
-                className="min-h-[40px] rounded-lg bg-[var(--wp-primary)] px-4 py-1.5 text-xs font-extrabold text-white"
+                className="wp-btn-primary min-h-[40px] px-4 py-1.5 text-xs"
               >
                 {sw ? 'Hifadhi' : 'Save'}
               </button>

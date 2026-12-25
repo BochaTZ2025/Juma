@@ -10,9 +10,12 @@ import {
   VolumeX,
   Wifi,
 } from 'lucide-react';
-import { CasinoSoundEngine } from '../audio/casinoSoundEngine';
+import { CasinoAudioManager, CasinoSoundEngine } from '../audio/casinoSoundEngine';
+import { CasinoSoundPanel } from '../components/CasinoSoundPanel';
+import { BannerCarousel } from '../components/BannerCarousel';
 import { CrashGameFrame } from '../components/CrashGameFrame';
 import { localEngine } from '../data/localEngine';
+import { readServerToken } from '../data/storage';
 import { AviatorLogic, MoneyFormatter, getCountryFlag } from '../domain/businessLogic';
 import { type AviatorRound, Lang } from '../domain/types';
 import { useApp } from '../state/AppContext';
@@ -98,7 +101,7 @@ export const AviatorScreen: React.FC = () => {
   const [wsConnected, setWsConnected] = useState(false);
   const [roomPhase, setRoomPhase] = useState<'waiting' | 'flying' | 'crashed'>('waiting');
   const [roomMult, setRoomMult] = useState(1.0);
-  const [roomPlayers, setRoomPlayers] = useState(24);
+  const [roomPlayers, setRoomPlayers] = useState(0);
   const [roomBets, setRoomBets] = useState<WsBetRow[]>([]);
   const [roomChat, setRoomChat] = useState<WsChatMessage[]>([]);
   const [roomSeedHash, setRoomSeedHash] = useState('');
@@ -124,10 +127,13 @@ export const AviatorScreen: React.FC = () => {
     setPast(localEngine.getAviatorRounds());
   }, [session?.userId, phase]);
 
-  // Connect to Shared Multiplayer Crash WebSocket (/ws/crash)
+  // Connect to Shared Multiplayer Crash WebSocket (/ws/crash?room=aviator&token=...)
   useEffect(() => {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}/ws/crash`;
+    const token = readServerToken();
+    const q = new URLSearchParams({ room: 'aviator' });
+    if (token) q.set('token', token);
+    const wsUrl = `${proto}//${window.location.host}/ws/crash?${q.toString()}`;
     let ws: WebSocket | null = null;
     try {
       ws = new WebSocket(wsUrl);
@@ -140,13 +146,29 @@ export const AviatorScreen: React.FC = () => {
           const msg = JSON.parse(ev.data) as { type: string; payload: Record<string, unknown> };
           const p = msg.payload;
           if (!p) return;
+          if (msg.type === 'error' && typeof p.error === 'string') {
+            showToast(p.error);
+            return;
+          }
+          if (msg.type === 'wallet_sync' && typeof p.balance === 'number') {
+            const w = localEngine.getWallet();
+            if (w) w.balance = p.balance;
+            void refreshAll();
+            return;
+          }
           if (msg.type === 'rain_claimed') {
+            if (typeof p.balance === 'number') {
+              const w = localEngine.getWallet();
+              if (w) w.balance = p.balance;
+              void refreshAll();
+            }
             showToast(`Free Bet Rain claimed (+${String(p.currency)} ${String(p.amount)})!`);
             return;
           }
+          if (msg.type === 'auth_status') return;
           setRoomPhase((p.phase as 'waiting' | 'flying' | 'crashed') || 'waiting');
           setRoomMult(Number(p.multiplier || 1.0));
-          setRoomPlayers(Number(p.connectedPlayers || 18));
+          setRoomPlayers(Number(p.connectedPlayers ?? 0));
           if (Array.isArray(p.bets)) setRoomBets(p.bets as WsBetRow[]);
           if (Array.isArray(p.chat)) setRoomChat(p.chat as WsChatMessage[]);
           if (typeof p.serverSeedHash === 'string') setRoomSeedHash(p.serverSeedHash);
@@ -169,11 +191,14 @@ export const AviatorScreen: React.FC = () => {
       if (ws && ws.readyState < 2) ws.close();
       wsRef.current = null;
     };
-  }, [showToast]);
+  }, [session?.userId, showToast, refreshAll]);
 
   useEffect(() => {
+    CasinoAudioManager.playMusic('aviator');
     return () => {
       if (timerRef.current) cancelAnimationFrame(timerRef.current);
+      CasinoAudioManager.stopLoop('aviatorEngine');
+      CasinoAudioManager.stopMusic(250);
     };
   }, []);
 
@@ -376,7 +401,9 @@ export const AviatorScreen: React.FC = () => {
         settled: false,
       };
 
+      CasinoAudioManager.unlock();
       CasinoSoundEngine.playTakeoff();
+      CasinoAudioManager.startLoop('aviatorEngine');
       liveMultRef.current = 1.0;
       setActivePanel(panelIdx);
       setActiveRoundId(roundId);
@@ -392,19 +419,23 @@ export const AviatorScreen: React.FC = () => {
         const cur = activeRoundRef.current;
         if (!cur || cur.settled) {
           stopTimer();
+          CasinoAudioManager.stopLoop('aviatorEngine');
           return;
         }
         const elapsedMs = Math.max(0, Date.now() - startMsRef.current);
         const nextMult = AviatorLogic.multiplierAt(elapsedMs);
         liveMultRef.current = nextMult;
+        CasinoAudioManager.updateLoopIntensity('aviatorEngine', Math.min(1, Math.log10(Math.max(1, nextMult)) / 1.2));
 
         if (cur.autoOn && nextMult >= cur.autoMult && nextMult < cur.crashPoint) {
+          CasinoAudioManager.stopLoop('aviatorEngine');
           triggerCashout(cur.roundId, cur.autoMult);
           return;
         }
         if (nextMult >= cur.crashPoint) {
           cur.settled = true;
           stopTimer();
+          CasinoAudioManager.stopLoop('aviatorEngine');
           localEngine.aviatorMarkCrashed(cur.roundId, cur.crashPoint);
           activeRoundRef.current = null;
           CasinoSoundEngine.playCrashBoom();
@@ -480,12 +511,12 @@ export const AviatorScreen: React.FC = () => {
     return (
       <div
         key={idx}
-        className={`rounded-2xl border bg-[#1E1F24] p-3 text-white space-y-2.5 ${
-          ownsRound ? 'border-[#EAB308]' : 'border-white/10'
+        className={`rounded-2xl border bg-[#101914] p-3 text-white space-y-2.5 ${
+          ownsRound ? 'border-[#00D982] shadow-[0_0_20px_-6px_rgba(0,217,130,0.4)]' : 'border-white/10'
         }`}
       >
         <div className="flex items-center justify-between">
-          <div className="flex rounded-full bg-[#121214] p-0.5 text-xs font-bold">
+          <div className="flex rounded-full bg-[#080D0B] p-0.5 text-xs font-bold">
             {(['bet', 'auto'] as const).map((t) => (
               <button
                 key={t}
@@ -505,7 +536,7 @@ export const AviatorScreen: React.FC = () => {
               type="button"
               disabled={ownsRound}
               onClick={() => setStake(String(Math.max(aviatorStatus.minStake, Math.round(amount / 2))))}
-              className="rounded bg-[#121214] px-2 py-1 font-extrabold text-[#38BDF8] disabled:opacity-40"
+              className="rounded bg-[#080D0B] px-2 py-1 font-extrabold text-[#20F59A] disabled:opacity-40"
             >
               ½
             </button>
@@ -513,7 +544,7 @@ export const AviatorScreen: React.FC = () => {
               type="button"
               disabled={ownsRound}
               onClick={() => setStake(String(Math.min(aviatorStatus.maxStake, Math.max(aviatorStatus.minStake, amount) * 2)))}
-              className="rounded bg-[#121214] px-2 py-1 font-extrabold text-[#38BDF8] disabled:opacity-40"
+              className="rounded bg-[#080D0B] px-2 py-1 font-extrabold text-[#20F59A] disabled:opacity-40"
             >
               2x
             </button>
@@ -529,7 +560,7 @@ export const AviatorScreen: React.FC = () => {
               disabled={ownsRound}
               value={stake}
               onChange={(e) => setStake(e.target.value)}
-              className="w-full rounded-lg bg-[#121214] px-3 py-2 text-center text-sm font-black text-white focus:outline-none disabled:opacity-60"
+              className="w-full rounded-lg border border-white/10 bg-[#080D0B] px-3 py-2 text-center text-sm font-black text-white focus:border-[#00D982] focus:outline-none disabled:opacity-60"
             />
             <div className="grid grid-cols-2 gap-1.5">
               {presets.map((p) => (
@@ -538,7 +569,7 @@ export const AviatorScreen: React.FC = () => {
                   type="button"
                   disabled={ownsRound}
                   onClick={() => setStake(String(p))}
-                  className="rounded bg-[#121214] py-1 text-[11px] font-bold hover:bg-[#2A2B32] disabled:opacity-40"
+                  className="rounded bg-[#080D0B] py-1 text-[11px] font-bold hover:bg-[#142019] disabled:opacity-40"
                 >
                   {MoneyFormatter.intComma(p)}
                 </button>
@@ -550,7 +581,7 @@ export const AviatorScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('auth?mode=login')}
-              className="w-36 rounded-xl bg-[#16A34A] px-3 text-xs font-extrabold text-white"
+              className="w-36 rounded-xl bg-gradient-to-br from-[#20F59A] to-[#00D982] px-3 text-xs font-extrabold text-[#04120B] transition hover:brightness-105"
             >
               {sw ? 'Ingia / Jisajili' : 'Log In / Register'}
             </button>
@@ -567,7 +598,7 @@ export const AviatorScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('wallet?tab=deposit')}
-              className="w-36 rounded-xl bg-emerald-500 px-3 text-xs font-black text-slate-950 shadow hover:bg-emerald-400"
+              className="w-36 rounded-xl bg-gradient-to-br from-[#20F59A] to-[#00D982] px-3 text-xs font-black text-[#04120B] shadow hover:brightness-105"
             >
               <div>+ Deposit</div>
               <div className="mt-0.5 text-[10px]">{sw ? 'Weka Salio' : 'Top Up Balance'}</div>
@@ -577,7 +608,7 @@ export const AviatorScreen: React.FC = () => {
               type="button"
               disabled={phase === 'flying'}
               onClick={() => startRound(idx)}
-              className="w-36 rounded-xl bg-[#16A34A] px-3 text-xs font-black text-white shadow disabled:opacity-50"
+              className="w-36 rounded-xl bg-gradient-to-br from-[#20F59A] to-[#00D982] px-3 text-xs font-black text-[#04120B] shadow transition hover:brightness-105 disabled:opacity-50"
             >
               <div>{phase === 'flying' ? (sw ? 'Subiri' : 'Wait') : sw ? 'Weka dau' : 'Place Bet'}</div>
               <div className="mt-0.5">{MoneyFormatter.money(amount, currency)}</div>
@@ -586,13 +617,13 @@ export const AviatorScreen: React.FC = () => {
         </div>
 
         {panelTab === 'auto' && (
-          <div className="rounded-lg bg-[#121214] p-2.5 text-xs flex items-center justify-between">
+          <div className="rounded-lg bg-[#080D0B] p-2.5 text-xs flex items-center justify-between">
             <label className="flex items-center gap-1.5">
               <input
                 type="checkbox"
                 checked={autoCashout}
                 onChange={(e) => setAutoCashout(e.target.checked)}
-                className="accent-[#38BDF8]"
+                className="accent-[#00D982]"
               />
               Auto Cashout
             </label>
@@ -600,7 +631,7 @@ export const AviatorScreen: React.FC = () => {
               type="text"
               value={autoTarget}
               onChange={(e) => setAutoTarget(e.target.value)}
-              className="w-16 rounded border border-[#2A2B32] bg-[#1E1F24] px-2 py-1 text-center font-bold text-[#38BDF8]"
+              className="w-16 rounded border border-white/10 bg-[#101914] px-2 py-1 text-center font-bold text-[#20F59A]"
             />
           </div>
         )}
@@ -609,7 +640,7 @@ export const AviatorScreen: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-3 bg-[#121214] px-3 py-3 pb-24 text-white min-h-screen">
+    <div className="mx-auto max-w-4xl space-y-3 bg-[#080D0B] px-3 py-3 pb-28 text-white min-h-screen lg:pb-10">
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -622,7 +653,7 @@ export const AviatorScreen: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xl font-black italic text-[#E61E2A]">Aviator</span>
-              <span className="inline-flex items-center gap-1 rounded bg-[#1E1F24] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
+              <span className="inline-flex items-center gap-1 rounded border border-[#00D982]/25 bg-[#101914] px-2 py-0.5 text-[10px] font-bold text-[#20F59A]">
                 <Wifi className="h-3 w-3" />
                 {wsConnected ? `LIVE ROOM (${roomPlayers})` : 'LOCAL FAIR'}
               </span>
@@ -632,14 +663,14 @@ export const AviatorScreen: React.FC = () => {
 
         <div className="flex items-center gap-2">
           {session ? (
-            <div className="flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[#1E1F24] px-2.5 py-1">
-              <span className="text-xs font-black text-[#22C55E]">
+            <div className="flex items-center gap-1.5 rounded-xl border border-[#00D982]/30 bg-[#101914] px-2.5 py-1">
+              <span className="text-xs font-black text-[#20F59A] tabular-nums">
                 {MoneyFormatter.money(realBalance, currency)}
               </span>
               <button
                 type="button"
                 onClick={() => navigate('wallet?tab=deposit')}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-0.5 text-[10px] font-black text-slate-950 hover:bg-emerald-400"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#00D982] px-2 py-0.5 text-[10px] font-black text-[#04120B] hover:brightness-110"
               >
                 <Plus className="h-3 w-3" />
                 Deposit
@@ -649,23 +680,19 @@ export const AviatorScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('auth?mode=login')}
-              className="rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-black text-white"
+              className="rounded-lg bg-[#00D982] px-3 py-1.5 text-xs font-black text-[#04120B]"
             >
               {sw ? 'Ingia' : 'Log In'}
             </button>
           )}
-          <button
-            type="button"
-            onClick={toggleCasinoSound}
-            className="rounded-lg bg-[#1E1F24] p-2 text-white/80 hover:text-white"
-          >
-            {casinoSoundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-          </button>
+          <CasinoSoundPanel compact />
         </div>
       </div>
 
+      <BannerCarousel placement="aviator" />
+
       {/* Mode Switch */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#1E1F24] p-1">
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-[#101914] p-1">
         <button
           type="button"
           onClick={() => setMode('wallet')}
@@ -724,7 +751,7 @@ export const AviatorScreen: React.FC = () => {
                     revealedSeed: roomRevealedSeed,
                   })
                 }
-                className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#1E1F24] px-2.5 py-1 text-[10px] font-bold text-[#38BDF8]"
+                className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#101914] px-2.5 py-1 text-[10px] font-bold text-[#20F59A]"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Verify Seed
@@ -806,26 +833,26 @@ export const AviatorScreen: React.FC = () => {
 
           {/* Live Multiplayer Room Board + Chat */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="rounded-xl bg-[#1E1F24] p-3 space-y-2">
+            <div className="rounded-2xl border border-white/10 bg-[#101914] p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs font-extrabold">
                 <span className="flex items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  <Users className="h-3.5 w-3.5 text-[#00D982]" />
                   Live Room Bets ({roomBets.length})
                 </span>
-                <span className="text-[11px] text-[#22C55E]">{roomPhase.toUpperCase()}</span>
+                <span className="text-[11px] text-[#20F59A]">{roomPhase.toUpperCase()}</span>
               </div>
               <div className="max-h-52 space-y-1 overflow-y-auto text-xs">
                 {roomBets.map((b) => (
                   <div
                     key={b.id}
                     className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 ${
-                      b.cashedOutAt ? 'bg-[#16A34A]/15 text-[#22C55E]' : 'bg-[#121214]'
+                      b.cashedOutAt ? 'bg-[#00D982]/15 text-[#20F59A]' : 'bg-[#080D0B]'
                     }`}
                   >
                     <span className="font-bold">
                       {b.countryFlag} {b.playerMask}
                     </span>
-                    <span className="text-[#9BA6B8]">
+                    <span className="text-[#9BAAA1]">
                       {MoneyFormatter.intComma(b.stake)} {b.currency}
                     </span>
                     <span className="font-black">
@@ -836,10 +863,10 @@ export const AviatorScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-col rounded-xl border border-white/10 bg-[#14171a] overflow-hidden">
+            <div className="flex flex-col rounded-2xl border border-white/10 bg-[#101914] overflow-hidden">
               <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-white">
-                  <MessageSquare className="h-3.5 w-3.5 text-[#10e682]" />
+                  <MessageSquare className="h-3.5 w-3.5 text-[#00D982]" />
                   <span>Crash Room Chat</span>
                 </div>
                 <span className="text-[10px] font-medium text-[#98a2ab] tabular-nums">
@@ -925,7 +952,7 @@ export const AviatorScreen: React.FC = () => {
 
           {/* History */}
           {past.length > 0 && (
-            <div className="rounded-xl bg-[#1E1F24] p-3 space-y-2.5">
+            <div className="rounded-2xl border border-white/10 bg-[#101914] p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold">
                   {sw ? 'Historia ya Aviator Yako' : 'Your Aviator History'} ({filteredPast.length})
@@ -941,7 +968,7 @@ export const AviatorScreen: React.FC = () => {
                       type="button"
                       onClick={() => setHistoryFilter(f.k)}
                       className={`rounded-full px-2.5 py-0.5 font-bold ${
-                        historyFilter === f.k ? 'bg-[#E61E2A] text-white' : 'bg-[#121214] text-[#A1A1AA]'
+                        historyFilter === f.k ? 'bg-[#00D982] text-[#04120B]' : 'bg-[#080D0B] text-[#9BAAA1]'
                       }`}
                     >
                       {f.label}
@@ -983,23 +1010,23 @@ export const AviatorScreen: React.FC = () => {
 
       {/* Provably Fair Verification Dialog */}
       {verifyRound && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-sm space-y-3 rounded-2xl border border-white/15 bg-[#1E1F24] p-4 text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <div className="wp-modal-enter w-full max-w-sm space-y-3 rounded-2xl border border-[#00D982]/25 bg-[#101914] p-4 text-white shadow-2xl">
             <div className="flex items-center gap-2 font-extrabold">
-              <ShieldCheck className="h-5 w-5 text-[#38BDF8]" />
+              <ShieldCheck className="h-5 w-5 text-[#00D982]" />
               Provably Fair SHA-256 Verifier
             </div>
             <div className="text-xs space-y-1.5">
               <div>Round ID: {verifyRound.id}</div>
-              <div className="font-bold text-[#22C55E]">Crash Point: {verifyRound.crashPoint.toFixed(2)}x</div>
-              <div className="text-[#A1A1AA]">Committed Seed Hash:</div>
-              <div className="rounded bg-[#121214] p-2 font-mono text-[11px] break-all">
+              <div className="font-bold text-[#20F59A]">Crash Point: {verifyRound.crashPoint.toFixed(2)}x</div>
+              <div className="text-[#9BAAA1]">Committed Seed Hash:</div>
+              <div className="rounded-lg bg-[#080D0B] p-2 font-mono text-[11px] break-all">
                 {verifyRound.seedHash}
               </div>
               {verifyRound.revealedSeed && (
                 <>
-                  <div className="text-[#A1A1AA]">Revealed Server Seed:</div>
-                  <div className="rounded bg-[#121214] p-2 font-mono text-[11px] break-all text-[#EAB308]">
+                  <div className="text-[#9BAAA1]">Revealed Server Seed:</div>
+                  <div className="rounded-lg bg-[#080D0B] p-2 font-mono text-[11px] break-all text-[#EAB308]">
                     {verifyRound.revealedSeed}
                   </div>
                 </>
@@ -1008,7 +1035,7 @@ export const AviatorScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setVerifyRound(null)}
-              className="w-full rounded-lg bg-[#16A34A] py-2 text-xs font-extrabold"
+              className="w-full rounded-xl bg-[#00D982] py-2.5 text-xs font-extrabold text-[#04120B]"
             >
               {sw ? 'Sawa' : 'Close'}
             </button>

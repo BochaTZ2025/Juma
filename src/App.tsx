@@ -93,34 +93,36 @@ const MainRouter: React.FC = () => {
   const renderScreen = () => {
     if (isMaintenanceBlocked) {
       return (
-        <div className="mx-auto max-w-md px-4 py-16 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#EAB308]/40 bg-[#EAB308]/15 text-2xl">
-            🛠️
-          </div>
-          <h1 className="text-xl font-black">
-            {lang === 'SW' ? 'Matengenezo ya Mfumo' : 'Scheduled Maintenance'}
-          </h1>
-          <p className="text-sm text-[var(--wp-muted)]">
-            {platformConfig.maintenanceMessage ||
-              (lang === 'SW'
-                ? 'WinPari ipo kwenye matengenezo mafupi kuboresha huduma. Tutarejea punde.'
-                : 'WinPari is undergoing brief scheduled maintenance. We will be back shortly.')}
-          </p>
-          <div className="flex items-center justify-center gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => void refreshSiteConfig()}
-              className="rounded-xl bg-[#EAB308] px-4 py-2.5 text-xs font-black text-[#2D1B06]"
-            >
-              {lang === 'SW' ? 'Jaribu Tena' : 'Check Again'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('auth?mode=login')}
-              className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] px-4 py-2.5 text-xs font-bold"
-            >
-              {lang === 'SW' ? 'Ingia (Staff/Admin)' : 'Staff Sign In'}
-            </button>
+        <div className="mx-auto max-w-md px-4 py-16">
+          <div className="wp-card p-6 text-center space-y-4 sm:p-8">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#EAB308]/35 bg-[#EAB308]/12 text-2xl">
+              🛠️
+            </div>
+            <h1 className="text-xl font-black tracking-tight">
+              {lang === 'SW' ? 'Matengenezo ya Mfumo' : 'Scheduled Maintenance'}
+            </h1>
+            <p className="text-sm leading-relaxed text-[var(--wp-muted)]">
+              {platformConfig.maintenanceMessage ||
+                (lang === 'SW'
+                  ? 'WinPari ipo kwenye matengenezo mafupi kuboresha huduma. Tutarejea punde.'
+                  : 'WinPari is undergoing brief scheduled maintenance. We will be back shortly.')}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => void refreshSiteConfig()}
+                className="min-h-[42px] rounded-xl bg-[#EAB308] px-4 py-2.5 text-xs font-black text-[#231404] transition hover:brightness-105 active:scale-[0.98]"
+              >
+                {lang === 'SW' ? 'Jaribu Tena' : 'Check Again'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('auth?mode=login')}
+                className="wp-btn-secondary min-h-[42px] px-4 py-2.5 text-xs"
+              >
+                {lang === 'SW' ? 'Ingia (Staff/Admin)' : 'Staff Sign In'}
+              </button>
+            </div>
           </div>
         </div>
       );
@@ -188,11 +190,13 @@ const MainRouter: React.FC = () => {
       <TicketStatusTicker />
 
       <main className="min-h-[calc(100vh-140px)]">
-        {useSportsShell ? (
-          <DesktopSportsShell>{renderScreen()}</DesktopSportsShell>
-        ) : (
-          renderScreen()
-        )}
+        <div key={pathPart || 'home'} className="wp-page-enter">
+          {useSportsShell ? (
+            <DesktopSportsShell>{renderScreen()}</DesktopSportsShell>
+          ) : (
+            renderScreen()
+          )}
+        </div>
       </main>
 
       <WinPariBottomBar />
@@ -230,13 +234,15 @@ const MainRouter: React.FC = () => {
       />
 
       {/* Toast Stack */}
-      <div className="pointer-events-none fixed bottom-22 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2">
+      <div className="pointer-events-none fixed bottom-24 left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col items-center gap-2 lg:bottom-8">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="rounded-full border border-white/15 bg-[#0E141F]/95 px-4 py-2 text-xs font-extrabold text-white shadow-2xl"
+            role="status"
+            className="wp-modal-enter inline-flex max-w-full items-center gap-2 rounded-xl border border-[#00D982]/35 bg-[#101914]/95 px-4 py-2.5 text-center text-xs font-bold text-white shadow-[0_14px_32px_-12px_rgba(0,0,0,0.85)] backdrop-blur-md"
           >
-            {t.text}
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#00D982]" />
+            <span>{t.text}</span>
           </div>
         ))}
       </div>

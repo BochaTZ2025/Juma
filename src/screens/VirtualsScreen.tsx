@@ -553,9 +553,9 @@ export const VirtualsScreen: React.FC = () => {
   const activeCurrency = session?.currency || 'USD';
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 px-3 pt-3 pb-10">
+    <div className="mx-auto max-w-5xl space-y-4 px-3 pt-3 pb-28 lg:pb-10">
       {/* Live Cycle Banner: 5-min betting window + 90-second match play */}
-      <div className="rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 shadow-sm">
+      <div className="wp-card rounded-2xl border-[var(--wp-primary)]/20 bg-gradient-to-br from-[#00D982]/10 via-[var(--wp-card)] to-[var(--wp-surface)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-[var(--wp-gold)]">
@@ -644,10 +644,10 @@ export const VirtualsScreen: React.FC = () => {
               key={lg.id}
               type="button"
               onClick={() => setSelectedLeagueId(lg.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
+              className={`inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
                 selectedLeagueId === lg.id
-                  ? 'bg-[var(--wp-primary)] text-white'
-                  : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)]'
+                  ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] shadow-sm'
+                  : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:border-[var(--wp-primary)]/40'
               }`}
             >
               <span>{lg.flag}</span>
@@ -664,14 +664,14 @@ export const VirtualsScreen: React.FC = () => {
 
       {/* Editable Virtual Accumulator Betslip */}
       {pickedLegs.length > 0 && (
-        <div className="rounded-2xl border border-[#16A34A] bg-[var(--wp-surface)] p-4 shadow-lg space-y-3">
+        <div className="wp-card rounded-2xl border-[var(--wp-primary)]/50 p-4 shadow-lg space-y-3">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setSlipExpanded((v) => !v)}
               className="flex items-center gap-2 text-sm font-black"
             >
-              <span className="rounded-md bg-[#16A34A] px-2 py-0.5 text-xs text-white">
+              <span className="rounded-md bg-[var(--wp-primary)] px-2 py-0.5 text-xs font-black text-[var(--wp-primary-fg)]">
                 {pickedLegs.length}
               </span>
               <span>
@@ -755,7 +755,7 @@ export const VirtualsScreen: React.FC = () => {
                     type="button"
                     disabled={cycle.phase !== 'betting'}
                     onClick={placeVirtualComboBet}
-                    className="rounded-xl bg-[#16A34A] px-4 py-2.5 text-xs font-black text-white shadow hover:bg-[#15803D] disabled:opacity-45"
+                    className="wp-btn-primary min-h-[42px] rounded-xl px-4 py-2.5 text-xs disabled:opacity-45"
                   >
                     {pickedLegs.length === 1
                       ? 'PLACE VIRTUAL BET'
@@ -841,13 +841,13 @@ export const VirtualsScreen: React.FC = () => {
                       type="button"
                       disabled={cycle.phase !== 'betting'}
                       onClick={() => toggleVirtualPick(fx, opt.mk, opt.pick, opt.odds)}
-                      className={`rounded-lg border py-1.5 transition disabled:opacity-50 ${
+                      className={`min-h-[44px] rounded-lg border py-1.5 transition disabled:opacity-50 ${
                         active
-                          ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                          : 'border-[var(--wp-border)] bg-[var(--wp-bg)] hover:border-[var(--wp-primary)]'
+                          ? 'wp-odd-selected border-[var(--wp-primary)] bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                          : 'border-[var(--wp-border)] bg-[var(--wp-surface-2)] hover:border-[var(--wp-primary)]/50'
                       }`}
                     >
-                      <div className={`text-[9px] ${active ? 'text-white/85' : 'text-[var(--wp-muted)]'}`}>
+                      <div className={`text-[9px] ${active ? 'opacity-80' : 'text-[var(--wp-muted)]'}`}>
                         {opt.label || opt.pick}
                       </div>
                       <div className="tabular-nums">{opt.odds.toFixed(2)}</div>
@@ -888,11 +888,11 @@ export const VirtualsScreen: React.FC = () => {
                             type="button"
                             disabled={cycle.phase !== 'betting'}
                             onClick={() => toggleVirtualPick(fx, opt.mk, opt.pick, opt.odds)}
-                            className={`rounded border py-1.5 disabled:opacity-50 ${
-                              active ? 'border-[#16A34A] bg-[#16A34A] text-white' : 'border-[var(--wp-border)] bg-[var(--wp-surface)]'
+                            className={`min-h-[40px] rounded border py-1.5 disabled:opacity-50 ${
+                              active ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]' : 'border-[var(--wp-border)] bg-[var(--wp-surface)]'
                             }`}
                           >
-                            <div className={`text-[9px] ${active ? 'text-white/85' : 'text-[var(--wp-muted)]'}`}>{opt.pick}</div>
+                            <div className={`text-[9px] ${active ? 'opacity-80' : 'text-[var(--wp-muted)]'}`}>{opt.pick}</div>
                             <div className="tabular-nums">{opt.odds.toFixed(2)}</div>
                           </button>
                         );
@@ -920,11 +920,11 @@ export const VirtualsScreen: React.FC = () => {
                             type="button"
                             disabled={cycle.phase !== 'betting'}
                             onClick={() => toggleVirtualPick(fx, opt.mk, opt.pick, opt.odds)}
-                            className={`rounded border py-1.5 disabled:opacity-50 ${
-                              active ? 'border-[#16A34A] bg-[#16A34A] text-white' : 'border-[var(--wp-border)] bg-[var(--wp-surface)]'
+                            className={`min-h-[40px] rounded border py-1.5 disabled:opacity-50 ${
+                              active ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]' : 'border-[var(--wp-border)] bg-[var(--wp-surface)]'
                             }`}
                           >
-                            <div className={`text-[9px] ${active ? 'text-white/85' : 'text-[var(--wp-muted)]'}`}>{opt.label || opt.pick}</div>
+                            <div className={`text-[9px] ${active ? 'opacity-80' : 'text-[var(--wp-muted)]'}`}>{opt.label || opt.pick}</div>
                             <div className="tabular-nums">{opt.odds.toFixed(2)}</div>
                           </button>
                         );
@@ -945,11 +945,11 @@ export const VirtualsScreen: React.FC = () => {
                               type="button"
                               disabled={cycle.phase !== 'betting'}
                               onClick={() => toggleVirtualPick(fx, 'Correct Score', sc, price)}
-                              className={`rounded border py-1.5 disabled:opacity-50 ${
-                                active ? 'border-[#16A34A] bg-[#16A34A] text-white' : 'border-[var(--wp-border)] bg-[var(--wp-surface)]'
+                              className={`min-h-[40px] rounded border py-1.5 disabled:opacity-50 ${
+                                active ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]' : 'border-[var(--wp-border)] bg-[var(--wp-surface)]'
                               }`}
                             >
-                              <div className={`text-[9px] ${active ? 'text-white/85' : 'text-[var(--wp-muted)]'}`}>{sc}</div>
+                              <div className={`text-[9px] ${active ? 'opacity-80' : 'text-[var(--wp-muted)]'}`}>{sc}</div>
                               <div className="tabular-nums">{price.toFixed(2)}</div>
                             </button>
                           );
@@ -965,12 +965,13 @@ export const VirtualsScreen: React.FC = () => {
       </div>
 
       {/* League Standings Table */}
-      <div className="overflow-hidden rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)]">
-        <div className="flex items-center gap-2 bg-[var(--wp-surface-variant)] px-3.5 py-2 text-xs font-black">
-          <Trophy className="h-4 w-4 text-[var(--wp-gold)]" />
+      <div className="wp-card overflow-hidden rounded-2xl">
+        <div className="flex items-center gap-2 bg-[var(--wp-surface-variant)] px-3.5 py-2.5 text-xs font-black">
+          <Trophy className="h-4 w-4 text-[var(--wp-primary)]" />
           {activeLeague.flag} {activeLeague.name} Standings (Season {cycle.season})
         </div>
-        <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[380px] text-left text-xs">
           <thead className="border-b border-[var(--wp-border)] text-[var(--wp-muted)]">
             <tr>
               <th className="p-2">#</th>
@@ -996,6 +997,7 @@ export const VirtualsScreen: React.FC = () => {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Your Virtual Bets History (Single & Multi-Leg) */}

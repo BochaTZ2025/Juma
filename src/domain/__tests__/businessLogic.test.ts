@@ -145,7 +145,18 @@ describe('CashoutHelper, Cut1Helper & TwoUpHelper', () => {
           league: { id: 'epl', name: 'Premier League', country: 'England', sport: { slug: 'football', name: 'Football' } },
           home: { name: 'Arsenal', shortName: 'ARS' },
           away: { name: 'Chelsea', shortName: 'CHE' },
-          markets: [],
+          markets: [
+            {
+              id: 'm2-1x2',
+              code: '1X2',
+              name: '1X2',
+              odds: [
+                { id: 'm2-1', label: '1', price: 1.25, status: 'active' },
+                { id: 'm2-x', label: 'X', price: 5.5, status: 'active' },
+                { id: 'm2-2', label: '2', price: 11.0, status: 'active' },
+              ],
+            },
+          ],
           stats: null,
         },
       ],

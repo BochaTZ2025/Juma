@@ -298,8 +298,8 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
       if (fileInputRef.current) fileInputRef.current.value = '';
       showToast(
         sw
-          ? `Uthibitisho #${data.deposit.id} umetumwa! Admin atahakiki na kuweka salio.`
-          : `Proof #${data.deposit.id} submitted! Admin will review and credit your balance.`
+          ? `Uthibitisho #${data.deposit.id} umetumwa! Utakaguliwa na salio litawekwa hivi karibuni.`
+          : `Proof #${data.deposit.id} submitted! It will be reviewed and credited shortly.`
       );
       onSuccessRefresh?.();
     } catch (err) {
@@ -323,7 +323,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
   return (
     <div className="space-y-5">
       {/* Wallet Address & QR Card */}
-      <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-bg)]/60 p-4 space-y-4">
+      <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface-2)]/70 p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EF0027]/12 text-[#FF3B5C]">
@@ -345,7 +345,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
               void fetchConfig();
               void fetchMyDeposits();
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--wp-muted)] transition hover:border-[var(--wp-primary)]/40 hover:text-[var(--wp-text)]"
           >
             <RefreshCw className="h-3 w-3" />
             Refresh
@@ -361,8 +361,8 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
               </div>
               <p className="mt-0.5 text-[11px] opacity-90">
                 {sw
-                  ? 'Msimamizi anapaswa kuweka anwani ya TRON (TRC-20) kwenye Admin Console kabla ya kutuma malipo.'
-                  : 'An administrator needs to save the official TRON (TRC-20) wallet address in the Admin Console before you can pay.'}
+                  ? 'Anwani rasmi ya TRON (TRC-20) bado haijawekwa. Tafadhali jaribu tena baadaye.'
+                  : 'The official TRON (TRC-20) deposit address is not available yet. Please check back shortly.'}
               </p>
             </div>
           </div>
@@ -391,7 +391,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopyAddress()}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--wp-primary)] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:brightness-110"
+                    className="wp-btn-primary inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-[11px]"
                   >
                     {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -438,7 +438,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
                   </div>
                   <div className="mt-0.5 text-[11px] text-[var(--wp-muted)] tabular-nums">
                     {MoneyFormatter.money(submittedReceipt.amount, submittedReceipt.currency)} ·{' '}
-                    {submittedReceipt.asset} · Admin will inspect your screenshot and credit your wallet.
+                    {submittedReceipt.asset} · Your screenshot will be verified and credited shortly.
                   </div>
                 </div>
               </div>
@@ -469,9 +469,9 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
                     key={item}
                     type="button"
                     onClick={() => setAsset(item)}
-                    className={`min-h-[36px] rounded-md text-xs font-bold transition ${
+                    className={`min-h-[40px] rounded-lg text-xs font-bold transition ${
                       asset === item
-                        ? 'bg-[var(--wp-primary)] text-white'
+                        ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] shadow-sm'
                         : 'text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
                     }`}
                   >
@@ -493,7 +493,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="50"
-                className="h-11 w-full rounded-xl border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 text-sm font-bold tabular-nums text-[var(--wp-text)] focus:border-[var(--wp-primary)] focus:outline-none"
+                className="wp-input wp-tabular h-11 w-full rounded-xl px-3 text-sm font-bold"
               />
             </div>
           </div>
@@ -509,7 +509,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
                 value={txHash}
                 onChange={(e) => setTxHash(e.target.value)}
                 placeholder="Paste TRC-20 TxHash"
-                className="h-10 w-full rounded-xl border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 font-mono text-xs text-[var(--wp-text)] focus:border-[var(--wp-primary)] focus:outline-none"
+                className="wp-input h-11 w-full rounded-xl px-3 font-mono text-xs"
               />
             </div>
 
@@ -523,7 +523,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                 placeholder="e.g. KARIBU"
-                className="h-10 w-full rounded-xl border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 text-xs font-semibold uppercase text-[var(--wp-text)] focus:border-[var(--wp-primary)] focus:outline-none"
+                className="wp-input h-11 w-full rounded-xl px-3 text-xs font-semibold uppercase"
               />
             </div>
           </div>
@@ -545,7 +545,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={compressing}
-                className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--wp-border)] bg-[var(--wp-bg)]/50 px-4 py-6 text-center transition hover:border-[var(--wp-primary)] hover:bg-[var(--wp-bg)]"
+                className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--wp-border)] bg-[var(--wp-surface-2)]/60 px-4 py-6 text-center transition hover:border-[var(--wp-primary)] hover:bg-[var(--wp-card)]/60"
               >
                 {compressing ? (
                   <>
@@ -584,7 +584,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
                   <div className="truncate text-xs font-bold text-[var(--wp-text)]">
                     {screenshotName || 'payment-screenshot.jpg'}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-emerald-400">Ready to submit for admin review</div>
+                  <div className="mt-0.5 text-[11px] text-emerald-400">Ready to submit for review</div>
                   <div className="mt-1.5 flex items-center gap-2">
                     <button
                       type="button"
@@ -613,7 +613,7 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
 
           <div className="space-y-1.5">
             <label htmlFor="tron-note" className="text-xs font-semibold text-[var(--wp-muted)]">
-              Note for Admin (Optional)
+              Note (Optional)
             </label>
             <input
               id="tron-note"
@@ -621,14 +621,14 @@ export const TronDepositPanel: React.FC<TronDepositPanelProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Sender wallet or time sent"
-              className="h-10 w-full rounded-xl border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 text-xs text-[var(--wp-text)] focus:border-[var(--wp-primary)] focus:outline-none"
+              className="wp-input h-11 w-full rounded-xl px-3 text-xs"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting || compressing || !screenshotDataUrl || parsedAmount <= 0}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--wp-primary)] px-4 text-sm font-extrabold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            className="wp-btn-primary flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (
               <>

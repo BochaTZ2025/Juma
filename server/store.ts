@@ -5,12 +5,24 @@ import { CurrencyConverter, TicketCodeHelper, getCountryByCode } from '../src/do
 import { SEEDED_BONUS_CAMPAIGNS } from '../src/data/seeder.ts';
 import type {
   AdminOddsOverride,
+  AgentDepositSubmission,
+  AudioErrorRecord,
+  BettingErrorRecord,
   BonusCampaign,
+  CasinoGame,
+  CasinoLedgerEntry,
+  CasinoSuspiciousEvent,
+  CountryPaymentAgent,
   LeaderboardEntry,
   MatchRow,
+  PromoBanner,
+  SportsbookCashoutAuditRecord,
+  SportsbookCashoutQuote,
   TronDepositConfig,
   TronDepositSubmission,
+  WalletLedgerEntry,
 } from '../src/domain/types.ts';
+import { DEFAULT_CASINO_CATALOG } from './casinoEngine.ts';
 
 export interface ServerSessionRecord {
   sessionId: string;
@@ -54,13 +66,20 @@ export interface PaymentIntentRecord {
   cardLast4?: string | null;
   gateway: string;
   network: string;
-  status: 'pending' | 'completed' | 'failed';
+  status: 'pending' | 'processing' | 'completed' | 'failed' | 'expired' | 'reversed' | 'under_review';
   failureCode?: PaymentFailureCode | null;
   failureReason?: string | null;
   paymentUrl?: string | null;
   providerRef?: string | null;
   providerStatus?: string | null;
+  idempotencyKey?: string | null;
+  recoveryAttempts?: number;
+  nextRetryAt?: string | null;
+  lastProviderResponse?: string | null;
+  reviewEvidence?: string | null;
+  reviewedBy?: string | null;
   createdAt: string;
+  updatedAt?: string | null;
   completedAt: string | null;
 }
 
@@ -133,6 +152,36 @@ export interface AdminSportsControls {
   fxRatesOverride: Record<string, number>;
 }
 
+export interface ActiveCasinoRound {
+  roundId: string;
+  userId: string;
+  gameId: string;
+  gameName: string;
+  currency: string;
+  stake: number;
+  status: 'open' | 'settled' | 'refunded';
+  engine: 'frame' | 'mines' | 'poker' | 'blackjack';
+  serverSeed: string;
+  serverSeedHash: string;
+  clientSeed: string;
+  nonce: number;
+  crashPoint?: number;
+  startedAt: string;
+  settledAt?: string | null;
+  idempotencyKey?: string | null;
+  state: Record<string, unknown>;
+}
+
+export interface UserSeedState {
+  serverSeed: string;
+  serverSeedHash: string;
+  clientSeed: string;
+  nonce: number;
+  previousServerSeed: string | null;
+  previousServerSeedHash: string | null;
+  previousClientSeed: string | null;
+}
+
 export interface ServerPersistState {
   sessionSecret?: string;
   userSnapshots: Record<string, Record<string, unknown>>;
@@ -165,6 +214,21 @@ export interface ServerPersistState {
   }>;
   tronConfig: TronDepositConfig;
   tronDeposits: TronDepositSubmission[];
+  paymentAgents: CountryPaymentAgent[];
+  agentDeposits: AgentDepositSubmission[];
+  banners: PromoBanner[];
+  casinoCatalog: CasinoGame[];
+  casinoLedger: CasinoLedgerEntry[];
+  casinoActiveRounds: Record<string, ActiveCasinoRound>;
+  casinoSuspiciousEvents: CasinoSuspiciousEvent[];
+  userSeeds: Record<string, UserSeedState>;
+  casinoIdempotency: Record<string, { roundId: string; response: unknown; createdAt: string }>;
+  cashoutQuotes: Record<string, SportsbookCashoutQuote>;
+  cashoutAudit: SportsbookCashoutAuditRecord[];
+  cashoutIdempotency: Record<string, { betId: string; response: unknown; createdAt: string }>;
+  walletLedger: WalletLedgerEntry[];
+  bettingErrors: BettingErrorRecord[];
+  audioErrors: AudioErrorRecord[];
 }
 
 const DATA_FILE = path.resolve(process.cwd(), '.winpari-data.json');
@@ -249,6 +313,21 @@ const DEFAULT_STATE: ServerPersistState = {
     updatedAt: null,
   },
   tronDeposits: [],
+  paymentAgents: [],
+  agentDeposits: [],
+  banners: [],
+  casinoCatalog: DEFAULT_CASINO_CATALOG.map((g) => ({ ...g })),
+  casinoLedger: [],
+  casinoActiveRounds: {},
+  casinoSuspiciousEvents: [],
+  userSeeds: {},
+  casinoIdempotency: {},
+  cashoutQuotes: {},
+  cashoutAudit: [],
+  cashoutIdempotency: {},
+  walletLedger: [],
+  bettingErrors: [],
+  audioErrors: [],
 };
 
 let stateCache: ServerPersistState | null = null;
@@ -259,6 +338,30 @@ export function loadServerState(): ServerPersistState {
   try {
     if (fs.existsSync(DATA_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) as Partial<ServerPersistState>;
+      const existingCatalog = Array.isArray(parsed.casinoCatalog) ? parsed.casinoCatalog : [];
+      const existingById = new Map(existingCatalog.map((g) => [g.id, g]));
+      const LEGACY_REUSED_IMAGES: Record<string, string> = {
+        'cg-mines': '/assets/img_casino_golden7.jpg',
+        'cg-plinko': '/assets/img_casino_wheel.jpg',
+        'cg-baccarat': '/assets/img_casino_blackjack.jpg',
+        'cg-sicbo': '/assets/img_casino_roulette.jpg',
+        'cg-keno': '/assets/img_casino_fruits.jpg',
+        'cg-poker': '/assets/img_casino_blackjack.jpg',
+      };
+      const mergedCatalog: CasinoGame[] = DEFAULT_CASINO_CATALOG.map((def) => {
+        const saved = existingById.get(def.id);
+        if (!saved) return { ...def };
+        const merged = { ...def, ...saved, isInHouse: true };
+        if (LEGACY_REUSED_IMAGES[def.id] && saved.imageUrl === LEGACY_REUSED_IMAGES[def.id]) {
+          merged.imageUrl = def.imageUrl;
+        }
+        return merged;
+      });
+      for (const saved of existingCatalog) {
+        if (!DEFAULT_CASINO_CATALOG.some((d) => d.id === saved.id)) {
+          mergedCatalog.push(saved);
+        }
+      }
       stateCache = {
         ...DEFAULT_STATE,
         ...parsed,
@@ -287,6 +390,24 @@ export function loadServerState(): ServerPersistState {
           ...(parsed.tronConfig && typeof parsed.tronConfig === 'object' ? parsed.tronConfig : {}),
         },
         tronDeposits: Array.isArray(parsed.tronDeposits) ? parsed.tronDeposits : [],
+        paymentAgents: Array.isArray(parsed.paymentAgents) ? parsed.paymentAgents : [],
+        agentDeposits: Array.isArray(parsed.agentDeposits) ? parsed.agentDeposits : [],
+        banners: Array.isArray(parsed.banners) ? parsed.banners : [],
+        casinoCatalog: mergedCatalog.sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99)),
+        casinoLedger: Array.isArray(parsed.casinoLedger) ? parsed.casinoLedger : [],
+        casinoActiveRounds:
+          parsed.casinoActiveRounds && typeof parsed.casinoActiveRounds === 'object' ? parsed.casinoActiveRounds : {},
+        casinoSuspiciousEvents: Array.isArray(parsed.casinoSuspiciousEvents) ? parsed.casinoSuspiciousEvents : [],
+        userSeeds: parsed.userSeeds && typeof parsed.userSeeds === 'object' ? parsed.userSeeds : {},
+        casinoIdempotency:
+          parsed.casinoIdempotency && typeof parsed.casinoIdempotency === 'object' ? parsed.casinoIdempotency : {},
+        cashoutQuotes: parsed.cashoutQuotes && typeof parsed.cashoutQuotes === 'object' ? parsed.cashoutQuotes : {},
+        cashoutAudit: Array.isArray(parsed.cashoutAudit) ? parsed.cashoutAudit : [],
+        cashoutIdempotency:
+          parsed.cashoutIdempotency && typeof parsed.cashoutIdempotency === 'object' ? parsed.cashoutIdempotency : {},
+        walletLedger: Array.isArray(parsed.walletLedger) ? parsed.walletLedger : [],
+        bettingErrors: Array.isArray(parsed.bettingErrors) ? parsed.bettingErrors : [],
+        audioErrors: Array.isArray(parsed.audioErrors) ? parsed.audioErrors : [],
       };
       if (!stateCache.sessionSecret || stateCache.sessionSecret.length < 32) {
         stateCache.sessionSecret = crypto.randomBytes(32).toString('hex');

@@ -18,6 +18,7 @@ import {
   Smartphone,
   Sparkles,
   Tag,
+  UserCheck,
   Wallet as WalletIcon,
   XCircle,
 } from 'lucide-react';
@@ -37,8 +38,10 @@ import {
 import { Lang } from '../domain/types';
 import { useApp } from '../state/AppContext';
 import { safeReadJson } from '../utils/safeFetch';
+import { AgentDepositPanel } from '../components/AgentDepositPanel';
 import { PaymentLogoBadge } from '../components/PaymentLogoBadge';
 import { TronDepositPanel, TronMark } from '../components/TronDepositPanel';
+import { WalletBucketsCard } from '../components/WalletBucketsCard';
 
 type PaymentFailureCode =
   | 'insufficient_funds'
@@ -152,6 +155,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
   const supportsUssd = PaymentRouting.supportsUssdPush(country.code) && !ussdBlocked;
   const [depositMethod, setDepositMethod] = useState<DepositMethodType>(supportsUssd ? 'ussd' : 'card');
   const [useTronDeposit, setUseTronDeposit] = useState(false);
+  const [useAgentDeposit, setUseAgentDeposit] = useState(false);
   const [ussdPhone, setUssdPhone] = useState(session ? CountryHelper.formatDisplayPhone(session.phone) : '');
 
   useEffect(() => {
@@ -412,19 +416,23 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
 
   if (!session) {
     return (
-      <div className="mx-auto max-w-md px-4 py-12 text-center space-y-4">
-        <WalletIcon className="mx-auto h-10 w-10 text-[var(--wp-gold)]" />
-        <h1 className="text-xl font-black">{sw ? 'Pochi ya WinPari' : 'WinPari Wallet'}</h1>
-        <p className="text-sm text-[var(--wp-muted)]">
-          {sw ? 'Ingia kwenye akaunti kuweka na kutoa pesa papo hapo.' : 'Sign in to deposit and withdraw funds instantly.'}
-        </p>
-        <button
-          type="button"
-          onClick={() => navigate('auth?mode=login')}
-          className="rounded-xl bg-[var(--wp-primary)] px-6 py-3 text-sm font-extrabold text-white"
-        >
-          {sw ? 'INGIA SASA' : 'LOG IN'}
-        </button>
+      <div className="mx-auto max-w-md px-4 py-12">
+        <div className="wp-card rounded-2xl p-6 text-center space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--wp-primary)]/25 bg-[var(--wp-primary)]/10">
+            <WalletIcon className="h-7 w-7 text-[var(--wp-primary)]" />
+          </div>
+          <h1 className="text-xl font-black text-[var(--wp-text)]">{sw ? 'Pochi ya WinPari' : 'WinPari Wallet'}</h1>
+          <p className="text-sm text-[var(--wp-muted)]">
+            {sw ? 'Ingia kwenye akaunti kuweka na kutoa pesa papo hapo.' : 'Sign in to deposit and withdraw funds instantly.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('auth?mode=login')}
+            className="wp-btn-primary inline-flex min-h-[44px] items-center justify-center rounded-xl px-7 text-sm"
+          >
+            {sw ? 'INGIA SASA' : 'LOG IN'}
+          </button>
+        </div>
       </div>
     );
   }
@@ -865,9 +873,9 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 px-3 py-4 pb-24 sm:px-5 lg:pb-10">
+    <div className="mx-auto max-w-6xl space-y-5 px-3 py-4 pb-28 sm:px-5 lg:pb-10">
       {/* Balance Hero + Multi-Currency Switcher */}
-      <section className="rounded-2xl border border-[var(--wp-border)] bg-gradient-to-br from-[#16A34A]/15 via-[var(--wp-surface)] to-[var(--wp-surface)] p-4 sm:p-5">
+      <section className="wp-card relative overflow-hidden rounded-2xl border-[var(--wp-primary)]/20 bg-gradient-to-br from-[#00D982]/14 via-[var(--wp-card)] to-[var(--wp-surface)] p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--wp-muted)]">
@@ -961,10 +969,10 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`min-h-[40px] rounded-lg text-xs font-bold transition ${
+            className={`min-h-[42px] whitespace-nowrap rounded-lg text-xs font-extrabold transition ${
               tab === t.id
-                ? 'bg-[var(--wp-primary)] text-white shadow-xs'
-                : 'text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
+                ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] shadow-sm'
+                : 'text-[var(--wp-muted)] hover:bg-[var(--wp-surface-variant)]/50 hover:text-[var(--wp-text)]'
             }`}
           >
             {t.label}
@@ -972,17 +980,19 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
         ))}
       </nav>
 
+      <WalletBucketsCard onTransferred={() => void pullServerSnapshot?.()} />
+
       {tab === 'deposit' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left Column: Cashier Deposit Panel */}
-          <div className="lg:col-span-7 rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 sm:p-5 space-y-5">
+          <div className="wp-card lg:col-span-7 rounded-2xl p-4 sm:p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--wp-border)] pb-3.5">
               <div>
                 <h1 className="text-base font-extrabold tracking-tight text-[var(--wp-text)]">
                   {sw ? 'Weka Pesa Kwenye Akaunti' : 'Fund Your Account'}
                 </h1>
                 <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
-                  {country.flag} {country.countryName} · {supportsUssd ? 'Mobile Money, Card & TRON' : 'Card & TRON (TRC-20)'}
+                  {country.flag} {country.countryName} · {supportsUssd ? 'Mobile Money, Card, Agent & TRON' : 'Card, Country Agent & TRON (TRC-20)'}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--wp-success)]">
@@ -998,18 +1008,19 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
               </div>
 
               {supportsUssd ? (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => {
                       setUseTronDeposit(false);
+                      setUseAgentDeposit(false);
                       setDepositMethod('ussd');
                     }}
-                    aria-pressed={!useTronDeposit && depositMethod === 'ussd'}
-                    className={`flex min-h-[60px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
-                      !useTronDeposit && depositMethod === 'ussd'
-                        ? 'border-[#16A34A] bg-[#16A34A]/10 text-[var(--wp-text)]'
-                        : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/60 text-[var(--wp-muted)] hover:border-[var(--wp-text)]/30'
+                    aria-pressed={!useTronDeposit && !useAgentDeposit && depositMethod === 'ussd'}
+                    className={`flex min-h-[62px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                      !useTronDeposit && !useAgentDeposit && depositMethod === 'ussd'
+                        ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)]/12 text-[var(--wp-text)]'
+                        : 'border-[var(--wp-border)] bg-[var(--wp-surface-2)]/70 text-[var(--wp-muted)] hover:border-[var(--wp-primary)]/35'
                     }`}
                   >
                     <PaymentLogoBadge
@@ -1019,8 +1030,8 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate text-xs font-bold text-[var(--wp-text)]">Mobile Money</span>
-                        {!useTronDeposit && depositMethod === 'ussd' && (
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
+                        {!useTronDeposit && !useAgentDeposit && depositMethod === 'ussd' && (
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--wp-primary)]" />
                         )}
                       </div>
                       <div className="mt-0.5 truncate text-[10px] text-[var(--wp-muted)]">
@@ -1033,11 +1044,12 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     type="button"
                     onClick={() => {
                       setUseTronDeposit(false);
+                      setUseAgentDeposit(false);
                       setDepositMethod('card');
                     }}
-                    aria-pressed={!useTronDeposit && depositMethod === 'card'}
-                    className={`flex min-h-[60px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
-                      !useTronDeposit && depositMethod === 'card'
+                    aria-pressed={!useTronDeposit && !useAgentDeposit && depositMethod === 'card'}
+                    className={`flex min-h-[62px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                      !useTronDeposit && !useAgentDeposit && depositMethod === 'card'
                         ? 'border-[#EAB308] bg-[#EAB308]/10 text-[var(--wp-text)]'
                         : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/60 text-[var(--wp-muted)] hover:border-[var(--wp-text)]/30'
                     }`}
@@ -1046,7 +1058,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate text-xs font-bold text-[var(--wp-text)]">Card / Visa</span>
-                        {!useTronDeposit && depositMethod === 'card' && (
+                        {!useTronDeposit && !useAgentDeposit && depositMethod === 'card' && (
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#EAB308]" />
                         )}
                       </div>
@@ -1058,7 +1070,123 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
 
                   <button
                     type="button"
-                    onClick={() => setUseTronDeposit(true)}
+                    onClick={() => {
+                      setUseTronDeposit(false);
+                      setUseAgentDeposit(true);
+                    }}
+                    aria-pressed={useAgentDeposit}
+                    className={`flex min-h-[62px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                      useAgentDeposit
+                        ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)]/12 text-[var(--wp-text)]'
+                        : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/60 text-[var(--wp-muted)] hover:border-[var(--wp-primary)]/40'
+                    }`}
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--wp-primary)]/15 text-[var(--wp-primary)]">
+                      <UserCheck className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-xs font-bold text-[var(--wp-text)]">
+                          {sw ? 'Wakala wa Nchi' : 'Country Agent'}
+                        </span>
+                        {useAgentDeposit && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--wp-primary)]" />}
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-[var(--wp-muted)]">
+                        {country.flag} Local Transfer · Screenshot
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseAgentDeposit(false);
+                      setUseTronDeposit(true);
+                    }}
+                    aria-pressed={useTronDeposit}
+                    className={`flex min-h-[62px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                      useTronDeposit
+                        ? 'border-[#FF3B5C] bg-[#EF0027]/10 text-[var(--wp-text)]'
+                        : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/60 text-[var(--wp-muted)] hover:border-[var(--wp-text)]/30'
+                    }`}
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EF0027]/15 text-[#FF3B5C]">
+                      <TronMark className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-xs font-bold text-[var(--wp-text)]">TRON (TRC-20)</span>
+                        {useTronDeposit && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#FF3B5C]" />}
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-[var(--wp-muted)]">
+                        USDT / TRX · Proof
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseTronDeposit(false);
+                      setUseAgentDeposit(false);
+                      setDepositMethod('card');
+                    }}
+                    aria-pressed={!useTronDeposit && !useAgentDeposit}
+                    className={`flex min-h-[60px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                      !useTronDeposit && !useAgentDeposit
+                        ? 'border-[#EAB308] bg-[#EAB308]/10 text-[var(--wp-text)]'
+                        : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/60 text-[var(--wp-muted)] hover:border-[var(--wp-text)]/30'
+                    }`}
+                  >
+                    <PaymentLogoBadge provider="Mastercard" size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-xs font-bold text-[var(--wp-text)]">Card / Visa</span>
+                        {!useTronDeposit && !useAgentDeposit && (
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#EAB308]" />
+                        )}
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-[var(--wp-muted)]">
+                        Debit & Credit Card
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseTronDeposit(false);
+                      setUseAgentDeposit(true);
+                    }}
+                    aria-pressed={useAgentDeposit}
+                    className={`flex min-h-[60px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                      useAgentDeposit
+                        ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)]/12 text-[var(--wp-text)]'
+                        : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/60 text-[var(--wp-muted)] hover:border-[var(--wp-primary)]/40'
+                    }`}
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--wp-primary)]/15 text-[var(--wp-primary)]">
+                      <UserCheck className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-xs font-bold text-[var(--wp-text)]">Country Agent</span>
+                        {useAgentDeposit && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--wp-primary)]" />}
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-[var(--wp-muted)]">
+                        {country.flag} Bank / Wallet Proof
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseAgentDeposit(false);
+                      setUseTronDeposit(true);
+                    }}
                     aria-pressed={useTronDeposit}
                     className={`flex min-h-[60px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
                       useTronDeposit
@@ -1080,56 +1208,18 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     </div>
                   </button>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUseTronDeposit(false);
-                      setDepositMethod('card');
-                    }}
-                    aria-pressed={!useTronDeposit}
-                    className={`flex min-h-[60px] items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
-                      !useTronDeposit
-                        ? 'border-[#EAB308] bg-[#EAB308]/10 text-[var(--wp-text)]'
-                        : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/60 text-[var(--wp-muted)] hover:border-[var(--wp-text)]/30'
-                    }`}
-                  >
-                    <PaymentLogoBadge provider="Mastercard" size="md" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-sm font-bold text-[var(--wp-text)]">Mastercard / Card</span>
-                        {!useTronDeposit && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#EAB308]" />}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[var(--wp-muted)]">
-                        Debit & Credit Card · Abliner
-                      </div>
-                    </div>
-                  </button>
+              )}
 
-                  <button
-                    type="button"
-                    onClick={() => setUseTronDeposit(true)}
-                    aria-pressed={useTronDeposit}
-                    className={`flex min-h-[60px] items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
-                      useTronDeposit
-                        ? 'border-[#FF3B5C] bg-[#EF0027]/10 text-[var(--wp-text)]'
-                        : 'border-[var(--wp-border)] bg-[var(--wp-bg)]/60 text-[var(--wp-muted)] hover:border-[var(--wp-text)]/30'
-                    }`}
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EF0027]/15 text-[#FF3B5C]">
-                      <TronMark className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-sm font-bold text-[var(--wp-text)]">TRON (TRC-20)</span>
-                        {useTronDeposit && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#FF3B5C]" />}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[var(--wp-muted)]">
-                        USDT / TRX · Upload Screenshot
-                      </div>
-                    </div>
-                  </button>
+              {useAgentDeposit && (
+                <div className="pt-2">
+                  <AgentDepositPanel
+                    activeCurrency={activeCurrency}
+                    initialAmount={depAmount}
+                    initialPromo={depPromo}
+                    onSuccessRefresh={() => {
+                      refreshAll();
+                    }}
+                  />
                 </div>
               )}
 
@@ -1146,7 +1236,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                 </div>
               )}
 
-              {!useTronDeposit && supportsUssd && depositMethod === 'ussd' && (
+              {!useTronDeposit && !useAgentDeposit && supportsUssd && depositMethod === 'ussd' && (
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-[var(--wp-muted)]">
@@ -1166,8 +1256,8 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                           key={prov.name}
                           className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition ${
                             isSelected
-                              ? 'border-[#16A34A] bg-[#16A34A]/10 text-[var(--wp-text)] font-bold'
-                              : 'border-[var(--wp-border)]/70 bg-[var(--wp-bg)]/40 text-[var(--wp-muted)]'
+                              ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)]/12 text-[var(--wp-text)] font-bold'
+                              : 'border-[var(--wp-border)]/70 bg-[var(--wp-surface-2)]/50 text-[var(--wp-muted)]'
                           }`}
                         >
                           <PaymentLogoBadge provider={prov.name} size="xs" />
@@ -1248,7 +1338,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     <button
                       type="button"
                       onClick={() => navigate('home')}
-                      className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-emerald-500"
+                      className="wp-btn-primary rounded-lg px-3.5 py-2 text-xs"
                     >
                       Start Betting
                     </button>
@@ -1294,7 +1384,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     <button
                       type="button"
                       onClick={() => setDepositFeedback(null)}
-                      className="rounded-lg bg-[var(--wp-primary)] px-3.5 py-2 text-xs font-extrabold text-white"
+                      className="wp-btn-primary rounded-lg px-3.5 py-2 text-xs"
                     >
                       Try Again
                     </button>
@@ -1304,7 +1394,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
             )}
 
             {/* Step 2: Account / Phone or Mastercard Details */}
-            {!useTronDeposit && (
+            {!useTronDeposit && !useAgentDeposit && (
               <form onSubmit={handleAblinerDeposit} className="space-y-5">
             {supportsUssd && depositMethod === 'ussd' ? (
               <div className="space-y-1.5 border-t border-[var(--wp-border)]/70 pt-4">
@@ -1325,7 +1415,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     value={ussdPhone}
                     onChange={(e) => setUssdPhone(e.target.value)}
                     placeholder={country.placeholder}
-                    className="h-11 w-full rounded-xl border border-[var(--wp-border)] bg-[var(--wp-bg)] pl-9 pr-3 text-sm font-bold tracking-wide text-[var(--wp-text)] tabular-nums focus:border-[var(--wp-primary)] focus:outline-none"
+                    className="wp-input wp-tabular h-11 w-full rounded-xl pl-9 pr-3 text-sm font-bold tracking-wide"
                   />
                 </div>
                 <p className="text-[11px] text-[var(--wp-muted)]">
@@ -1353,7 +1443,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     </div>
 
                     {/* Interactive Card Preview */}
-                    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B2433] via-[#121926] to-[#0B0F17] p-4 text-white shadow-md sm:p-5">
+                    <div className="relative overflow-hidden rounded-2xl border border-[#00D982]/25 bg-gradient-to-br from-[#192F23] via-[#101D16] to-[#080D0B] p-4 text-white shadow-lg shadow-black/40 sm:p-5">
                       <div className="flex items-center justify-between">
                         {/* EMV Chip */}
                         <div className="h-7 w-10 rounded-md border border-[#EAB308]/40 bg-gradient-to-br from-[#FDE68A]/70 via-[#EAB308]/40 to-[#92400E]/60" />
@@ -1575,10 +1665,10 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                       key={v}
                       type="button"
                       onClick={() => setDepAmount(String(v))}
-                      className={`min-h-[38px] rounded-lg border text-xs font-bold tabular-nums transition ${
+                      className={`min-h-[42px] rounded-lg border text-xs font-bold tabular-nums transition ${
                         isActivePreset
-                          ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)]/15 text-[var(--wp-text)]'
-                          : 'border-[var(--wp-border)] bg-[var(--wp-surface-variant)]/60 text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
+                          ? 'border-[var(--wp-primary)] bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                          : 'border-[var(--wp-border)] bg-[var(--wp-surface-2)] text-[var(--wp-muted)] hover:border-[var(--wp-primary)]/40 hover:text-[var(--wp-text)]'
                       }`}
                     >
                       {MoneyFormatter.intComma(v)}
@@ -1641,7 +1731,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                 countryBlocked ||
                 disabledMethods.includes(supportsUssd ? depositMethod : 'card')
               }
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--wp-primary)] px-4 text-sm font-extrabold text-white shadow-sm transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              className="wp-btn-primary flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
               {depBusy ? (
                 <>
@@ -1760,7 +1850,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                     href={stkIntent.paymentUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] text-xs font-extrabold text-white transition hover:brightness-110"
+                    className="wp-btn-primary flex h-11 w-full items-center justify-center gap-2 rounded-xl text-xs"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span>Open 3D-Secure Card Checkout</span>
@@ -1815,7 +1905,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
             )}
 
             {/* Checkout Summary Ledger */}
-            <div className="rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 sm:p-5 space-y-3.5">
+            <div className="wp-card rounded-2xl p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center justify-between border-b border-[var(--wp-border)] pb-3">
                 <h2 className="text-sm font-extrabold text-[var(--wp-text)]">
                   {sw ? 'Muhtasari wa Malipo' : 'Checkout Summary'}
@@ -1877,7 +1967,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
 
             {/* Active Bonus Rollover */}
             {bonusProgress.length > 0 && (
-              <div className="rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-3">
+              <div className="wp-card rounded-2xl p-4 space-y-3">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--wp-muted)]">
                   {sw ? 'Mzunguko wa Bonus (Rollover)' : 'Active Bonus Rollover'}
                 </div>
@@ -1901,7 +1991,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                               refreshAll();
                               showToast(sw ? 'Bonus imehamishiwa kwenye salio halisi!' : 'Bonus released to cash balance!');
                             }}
-                            className="mt-1 rounded-lg bg-[#16A34A] px-3 py-1.5 text-[11px] font-bold text-white"
+                            className="wp-btn-primary mt-1 rounded-lg px-3 py-1.5 text-[11px]"
                           >
                             {sw ? 'Hamisha kwenda Salio Halisi' : 'Release to Cash Balance'}
                           </button>
@@ -1917,8 +2007,8 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
       )}
 
       {tab === 'withdraw' && (
-        <form onSubmit={handleWithdraw} className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-3">
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs space-y-1">
+        <form onSubmit={handleWithdraw} className="wp-card rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="rounded-xl border border-[var(--wp-primary)]/30 bg-[var(--wp-primary)]/10 p-3.5 text-xs space-y-1">
             <div className="flex items-center gap-1.5 font-extrabold text-[var(--wp-success)]">
               <Coins className="h-4 w-4" />
               <span>Instant Payout ({isKycVerified ? 'KYC Verified' : 'Standard'})</span>
@@ -2016,9 +2106,9 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
               className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 py-2.5 text-base font-black"
             />
           </div>
-          <button
+            <button
             type="submit"
-            className="h-12 w-full rounded-xl bg-[var(--wp-gold)] text-sm font-black text-[var(--wp-gold-fg)] shadow"
+            className="wp-btn-primary h-12 w-full rounded-xl text-sm"
           >
             {sw ? 'TOA PESA SASA' : 'WITHDRAW NOW'}
           </button>
@@ -2054,11 +2144,11 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
           </div>
 
           {statements.length === 0 ? (
-            <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-6 text-center text-sm text-[var(--wp-muted)]">
+            <div className="wp-card rounded-2xl p-6 text-center text-sm text-[var(--wp-muted)]">
               {sw ? 'Hakuna miamala bado.' : 'No transactions yet.'}
             </div>
           ) : (
-            <div className="divide-y divide-[var(--wp-border)] rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)]">
+            <div className="wp-card divide-y divide-[var(--wp-border)] overflow-hidden rounded-2xl">
               {statements.map((st) => (
                 <div key={st.id} className="flex items-center justify-between p-3 text-xs">
                   <div>
@@ -2101,7 +2191,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
             </div>
           )}
 
-          <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-4 space-y-3">
+          <div className="wp-card rounded-2xl p-4 sm:p-5 space-y-3">
             <div className="flex items-center gap-2 font-extrabold text-sm">
               <Shield className="h-4 w-4 text-[var(--wp-success)]" />
               {sw ? 'Vikomo vya Amana, Hasara na Muda' : 'Responsible Gaming Limits & Reminders'}
@@ -2183,7 +2273,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
                   showToast(err instanceof Error ? err.message : sw ? 'Imeshindikana' : 'Failed to save limits');
                 }
               }}
-              className="w-full rounded-xl bg-[var(--wp-primary)] py-2.5 text-xs font-black text-white"
+              className="wp-btn-primary min-h-[44px] w-full rounded-xl py-2.5 text-xs"
             >
               {sw ? 'HIFADHI VIKOMO' : 'SAVE LIMITS & REMINDERS'}
             </button>

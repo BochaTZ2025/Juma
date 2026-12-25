@@ -24,66 +24,50 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="mt-8 border-t border-[var(--wp-border)] bg-[var(--wp-surface)] px-4 py-6 pb-24 lg:pb-8">
-      <div className="mx-auto max-w-[1400px] space-y-5">
-        {/* Official Web / PWA App Install Row */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Smartphone className="h-7 w-7 text-[var(--wp-gold)]" />
-              <div>
-                <div className="text-base font-bold">WinPari App</div>
-                <div className="text-xs text-[var(--wp-muted)]">
-                  {sw ? 'Web App · Android & iOS PWA' : 'Official Web App · Android & iOS'}
-                </div>
+    <footer className="mt-10 border-t border-[var(--wp-border)] bg-[var(--wp-surface)] px-4 py-8 pb-28 lg:pb-10">
+      <div className="mx-auto max-w-[1440px] space-y-6">
+        {/* Official Web / PWA App Install Banner */}
+        <div className="wp-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--wp-primary)]/25 bg-[var(--wp-primary)]/12">
+              <Smartphone className="h-5 w-5 text-[var(--wp-primary)]" />
+            </div>
+            <div>
+              <div className="text-sm font-black tracking-tight text-[var(--wp-text)]">WinPari App</div>
+              <div className="text-xs text-[var(--wp-muted)]">
+                {sw ? 'Web App · Android & iOS PWA' : 'Official Web App · Android & iOS'}
               </div>
             </div>
-            {isInstalled ? (
-              <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-400">
-                {sw ? 'Imeshapakuliwa' : 'Installed'}
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleInstallClick}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--wp-gold)] px-4 py-2 text-xs font-extrabold text-[var(--wp-gold-fg)] shadow"
-              >
-                <Download className="h-4 w-4" />
-                {canPrompt ? (sw ? 'Sakinisha App' : 'Install App') : sw ? 'Weka kwenye Simu' : 'Add to Home Screen'}
-              </button>
-            )}
           </div>
-          {installHelpOpen && !isInstalled && (
-            <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface-variant)] p-3 text-xs text-[var(--wp-muted)]">
-              {sw
-                ? 'Kwenye Chrome/Android gusa menu (⋮) kisha "Install app" au "Add to Home screen". Kwenye Safari/iPhone gusa Share (□↑) kisha "Add to Home Screen".'
-                : 'On Chrome/Android tap browser menu (⋮) and select "Install app". On iPhone/Safari tap Share (□↑) then "Add to Home Screen".'}
-            </div>
+          {isInstalled ? (
+            <span className="inline-flex w-fit items-center rounded-lg border border-[var(--wp-primary)]/35 bg-[var(--wp-primary)]/10 px-3 py-1.5 text-xs font-bold text-[var(--wp-primary)]">
+              {sw ? 'Imeshapakuliwa' : 'Installed'}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="wp-btn-primary inline-flex min-h-[42px] w-fit items-center gap-1.5 px-4 py-2 text-xs"
+            >
+              <Download className="h-4 w-4" />
+              {canPrompt ? (sw ? 'Sakinisha App' : 'Install App') : sw ? 'Weka kwenye Simu' : 'Add to Home Screen'}
+            </button>
           )}
         </div>
 
-        <hr className="border-[var(--wp-border)]" />
-
-        {/* Country-Specific Trusted Statement & Responsible Gaming */}
-        <div className="flex flex-col items-center gap-2.5 text-center">
-          <div className="flex w-full items-center gap-2 text-xs text-[var(--wp-muted)]">
-            <span className="h-px flex-1 bg-[var(--wp-border)]" />
-            <span>{CountryHelper.trustedBadge(session?.country, lang)}</span>
-            <span className="h-px flex-1 bg-[var(--wp-border)]" />
+        {installHelpOpen && !isInstalled && (
+          <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-3.5 text-xs leading-relaxed text-[var(--wp-muted)]">
+            {sw
+              ? 'Kwenye Chrome/Android gusa menu (⋮) kisha "Install app" au "Add to Home screen". Kwenye Safari/iPhone gusa Share (□↑) kisha "Add to Home Screen".'
+              : 'On Chrome/Android tap browser menu (⋮) and select "Install app". On iPhone/Safari tap Share (□↑) then "Add to Home Screen".'}
           </div>
-          <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-[var(--wp-success-text)]">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--wp-success)]" />
-            <span>{CountryHelper.trustedStatement(session?.country, session?.currency, lang)}</span>
-          </div>
-        </div>
+        )}
 
-        <hr className="border-[var(--wp-border)]" />
-
-        {/* Navigation columns */}
-        <div className="grid grid-cols-2 gap-6">
+        {/* Navigation + Support grid */}
+        <div className="grid grid-cols-2 gap-6 border-t border-[var(--wp-border)] pt-6 md:grid-cols-4">
           <div className="space-y-1.5">
-            <div className="text-xs font-bold uppercase text-[var(--wp-muted)]">
-              {sw ? 'Michezo' : 'Sport'}
+            <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-[var(--wp-muted)]">
+              {sw ? 'Michezo' : 'Sportsbook'}
             </div>
             {[
               { label: sw ? 'Mpira wa miguu' : 'Football', route: 'upcoming?sport=football' },
@@ -95,25 +79,7 @@ export const Footer: React.FC = () => {
                 key={l.route}
                 type="button"
                 onClick={() => navigate(l.route)}
-                className="block w-full py-1 text-left text-sm hover:text-[var(--wp-success)]"
-              >
-                {l.label}
-              </button>
-            ))}
-
-            <div className="pt-2 text-xs font-bold uppercase tracking-wide text-[var(--wp-muted)]">
-              Casino
-            </div>
-            {[
-              { label: sw ? 'Kasino' : 'Casino', route: 'casino' },
-              { label: sw ? 'Michezo pepe' : 'Virtuals', route: 'virtuals' },
-              { label: 'Aviator', route: 'aviator' },
-            ].map((l) => (
-              <button
-                key={l.route}
-                type="button"
-                onClick={() => navigate(l.route)}
-                className="block w-full py-1 text-left text-sm hover:text-[var(--wp-success)]"
+                className="block w-full py-1 text-left text-xs font-semibold text-[var(--wp-text)]/85 transition hover:text-[var(--wp-primary)]"
               >
                 {l.label}
               </button>
@@ -121,34 +87,50 @@ export const Footer: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-xs font-bold uppercase text-[var(--wp-muted)]">
-              {sw ? 'Kituo cha msaada' : 'Help Center'}
+            <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-[var(--wp-muted)]">
+              {sw ? 'Michezo ya Kasino' : 'Casino & Games'}
             </div>
             {[
-              { label: sw ? 'Weka pesa' : 'Deposit', route: 'wallet?tab=deposit' },
-              { label: sw ? 'Msaada' : 'Help', route: 'help' },
-              { label: sw ? 'Kamari zangu' : 'My bets', route: 'my-bets' },
-              { label: sw ? 'Ofa na zawadi' : 'Promotions', route: 'promotions' },
-              { label: sw ? 'Akaunti' : 'Account', route: 'account' },
+              { label: sw ? 'Kasino' : 'Casino Lobby', route: 'casino' },
+              { label: 'Aviator', route: 'aviator' },
+              { label: sw ? 'Michezo pepe' : 'Virtual Sports', route: 'virtuals' },
+              { label: sw ? 'Super Jackpot' : 'Super Jackpot', route: 'jackpot' },
             ].map((l) => (
               <button
                 key={l.route}
                 type="button"
                 onClick={() => navigate(l.route)}
-                className="block w-full py-1 text-left text-sm hover:text-[var(--wp-success)]"
+                className="block w-full py-1 text-left text-xs font-semibold text-[var(--wp-text)]/85 transition hover:text-[var(--wp-primary)]"
               >
                 {l.label}
               </button>
             ))}
           </div>
-        </div>
 
-        <hr className="border-[var(--wp-border)]" />
+          <div className="space-y-1.5">
+            <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-[var(--wp-muted)]">
+              {sw ? 'Kituo cha msaada' : 'Help Center'}
+            </div>
+            {[
+              { label: sw ? 'Weka pesa' : 'Deposit', route: 'wallet?tab=deposit' },
+              { label: sw ? 'Kamari zangu' : 'My Bets', route: 'my-bets' },
+              { label: sw ? 'Ofa na zawadi' : 'Promotions', route: 'promotions' },
+              { label: sw ? 'Akaunti' : 'Account', route: 'account' },
+              { label: sw ? 'Msaada' : 'Help Desk', route: 'help' },
+            ].map((l) => (
+              <button
+                key={l.route}
+                type="button"
+                onClick={() => navigate(l.route)}
+                className="block w-full py-1 text-left text-xs font-semibold text-[var(--wp-text)]/85 transition hover:text-[var(--wp-primary)]"
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
 
-        {/* Contact + Payments */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <div className="mb-2 text-xs font-bold text-[var(--wp-muted)]">
+          <div className="space-y-2.5">
+            <div className="text-[11px] font-black uppercase tracking-wider text-[var(--wp-muted)]">
               {sw ? 'Wasiliana nasi' : 'Global Support'}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -158,14 +140,14 @@ export const Footer: React.FC = () => {
                     href={`https://wa.me/${wa}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-lg bg-[var(--wp-surface-variant)] p-2.5 hover:text-[var(--wp-success)]"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] text-[var(--wp-text)] transition hover:border-[var(--wp-primary)]/40 hover:text-[var(--wp-primary)]"
                     aria-label="WhatsApp"
                   >
                     <MessageCircle className="h-4 w-4" />
                   </a>
                   <a
                     href={`tel:${phone}`}
-                    className="rounded-lg bg-[var(--wp-surface-variant)] p-2.5 hover:text-[var(--wp-success)]"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] text-[var(--wp-text)] transition hover:border-[var(--wp-primary)]/40 hover:text-[var(--wp-primary)]"
                     aria-label="Phone"
                   >
                     <Phone className="h-4 w-4" />
@@ -174,82 +156,85 @@ export const Footer: React.FC = () => {
               )}
               <a
                 href={`mailto:${email}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--wp-surface-variant)] px-3 py-2 text-xs font-semibold hover:text-[var(--wp-success)]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] px-3 text-xs font-semibold text-[var(--wp-text)] transition hover:border-[var(--wp-primary)]/40 hover:text-[var(--wp-primary)]"
                 aria-label="Email"
               >
-                <Mail className="h-4 w-4" />
-                <span>{email}</span>
+                <Mail className="h-3.5 w-3.5" />
+                <span className="truncate">{email}</span>
               </a>
-              <button
-                type="button"
-                onClick={() => navigate('help')}
-                className="rounded-lg bg-[var(--wp-surface-variant)] px-3 py-2 text-xs font-bold text-[var(--wp-primary)] hover:underline"
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('help')}
+              className="wp-btn-secondary inline-flex min-h-[38px] items-center px-3.5 py-1.5 text-xs text-[var(--wp-primary)]"
+            >
+              {sw ? 'Kituo cha Tiketi 24/7' : '24/7 Support Desk'}
+            </button>
+          </div>
+        </div>
+
+        {/* Payments */}
+        <div className="border-t border-[var(--wp-border)] pt-5">
+          <div className="mb-2.5 text-[11px] font-black uppercase tracking-wider text-[var(--wp-muted)]">
+            {sw ? 'Njia za malipo' : 'Payment Methods'}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {['Mastercard', 'Mixx by Yas', 'Airtel Money', 'HaloPesa', 'MTN MoMo', 'M-Pesa', 'Visa'].map((net) => (
+              <span
+                key={net}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--wp-text)]"
               >
-                {sw ? 'Kituo cha Tiketi 24/7' : '24/7 Support Desk'}
-              </button>
-            </div>
-          </div>
-          <div>
-            <div className="mb-2 text-xs font-bold text-[var(--wp-muted)]">
-              {sw ? 'Njia za malipo' : 'Payment Method'}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {['Mastercard', 'Mixx by Yas', 'Airtel Money', 'HaloPesa', 'MTN MoMo', 'M-Pesa', 'Visa'].map((net) => (
-                <span
-                  key={net}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--wp-text)]"
-                >
-                  <PaymentLogoBadge provider={net} size="xs" />
-                  <span>{net}</span>
-                </span>
-              ))}
-            </div>
+                <PaymentLogoBadge provider={net} size="xs" />
+                <span>{net}</span>
+              </span>
+            ))}
           </div>
         </div>
 
-        <hr className="border-[var(--wp-border)]" />
-
-        <div>
-          <h4 className="text-base font-bold">{siteSettings.footerTitle}</h4>
-          <p className="mt-1 text-xs text-[var(--wp-muted)]">
-            {sw ? siteSettings.footerMessageSw : siteSettings.footerMessageEn}
-          </p>
-        </div>
-
-        <div className="flex justify-center">
+        {/* Trusted Statement & Back to top */}
+        <div className="flex flex-col gap-3 border-t border-[var(--wp-border)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--wp-primary)]/25 bg-[var(--wp-primary)]/8 px-3.5 py-2 text-xs font-semibold text-[var(--wp-success-text)]">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--wp-primary)]" />
+            <span>{CountryHelper.trustedStatement(session?.country, session?.currency, lang)}</span>
+          </div>
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wp-success)] hover:underline"
+            className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] px-3 py-2 text-xs font-bold text-[var(--wp-primary)] transition hover:border-[var(--wp-primary)]/40"
           >
-            <ArrowUp className="h-4 w-4" />
+            <ArrowUp className="h-3.5 w-3.5" />
             {sw ? siteSettings.footerBackSw : siteSettings.footerBackEn}
           </button>
         </div>
 
-        <hr className="border-[var(--wp-border)]" />
-
-        <div className="flex items-center justify-between text-xs">
-          <button
-            type="button"
-            onClick={() => navigate('scores')}
-            className="font-bold text-[var(--wp-success)] hover:underline"
-          >
-            {sw ? 'Matokeo & Misimamo' : 'Live Scores & Tables'}
-          </button>
-          <a
-            href="https://sportscore.com/"
-            target="_blank"
-            rel="dofollow noopener noreferrer"
-            className="font-semibold text-[var(--wp-success)] hover:underline"
-          >
-            Powered by SportScore
-          </a>
+        <div className="space-y-2 border-t border-[var(--wp-border)] pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <h4 className="font-extrabold text-[var(--wp-text)]">{siteSettings.footerTitle}</h4>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => navigate('scores')}
+                className="font-bold text-[var(--wp-primary)] hover:underline"
+              >
+                {sw ? 'Matokeo & Misimamo' : 'Live Scores & Tables'}
+              </button>
+              <a
+                href="https://sportscore.com/"
+                target="_blank"
+                rel="dofollow noopener noreferrer"
+                className="font-semibold text-[var(--wp-muted)] hover:text-[var(--wp-primary)]"
+              >
+                Powered by SportScore
+              </a>
+            </div>
+          </div>
+          <p className="text-[11px] leading-relaxed text-[var(--wp-muted)]">
+            {sw ? siteSettings.footerMessageSw : siteSettings.footerMessageEn}
+          </p>
+          <p className="text-[11px] text-[var(--wp-muted)]">
+            {CountryHelper.trustedBadge(session?.country, lang)} · WARNING: “Betting is addictive and can be psychologically harmful.” Over 18s only (No minors allowed). Underage gambling is strictly prohibited in all jurisdictions.
+          </p>
         </div>
-
-        <p className="text-xs text-[var(--wp-muted)]">
-          WARNING: “Betting is addictive and can be psychologically harmful.” Over 18s only (No minors allowed). Underage gambling is strictly prohibited in all jurisdictions (18+ or legal age in your country).
-        </p>
       </div>
     </footer>
   );

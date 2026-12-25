@@ -5,6 +5,7 @@ import { CurrencyConverter, MoneyFormatter, TimeFormatter, getSportDisplay } fro
 import { buildJackpotPools } from '../domain/jackpotAndPromos';
 import { Lang } from '../domain/types';
 import { useApp } from '../state/AppContext';
+import { BannerCarousel } from '../components/BannerCarousel';
 import { Footer } from '../components/Footer';
 import { safeReadJsonOrNull } from '../utils/safeFetch';
 
@@ -102,15 +103,17 @@ export const JackpotScreen: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-3 pt-3 pb-24">
+    <div className="mx-auto max-w-4xl space-y-4 px-3 pt-3 pb-28 lg:pb-10">
       <div className="flex items-center gap-2">
-        <Trophy className="h-5 w-5 text-[#EAB308]" />
+        <Trophy className="h-5 w-5 text-[var(--wp-primary)]" />
         <h1 className="text-lg font-black">Super Jackpot</h1>
       </div>
 
+      <BannerCarousel placement="jackpot" />
+
       {pool && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-[#EAB308]/50 bg-gradient-to-br from-[#1B2230] to-[#111722] p-4 text-white space-y-3">
+          <div className="wp-card rounded-2xl border-[var(--wp-primary)]/30 bg-gradient-to-br from-[#142019] via-[#0F1B15] to-[#080D0B] p-4 sm:p-5 text-white space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2 text-[11px] font-bold uppercase text-[#EAB308]">
@@ -146,10 +149,10 @@ export const JackpotScreen: React.FC = () => {
                     setSelectedPoolIdx(i as 0 | 1);
                     setPicks({});
                   }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-extrabold ${
+                  className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
                     selectedPoolIdx === i
-                      ? 'bg-[#EAB308] text-[#2D1B06]'
-                      : 'bg-white/10 text-white'
+                      ? 'bg-[#00D982] text-[#04120B]'
+                      : 'bg-white/10 text-white hover:bg-white/15'
                   }`}
                 >
                   Jackpot {p.matchCount} ({MoneyFormatter.intComma(CurrencyConverter.convertFromTzs(p.ticketPriceTzs, currency))} {currency})
@@ -176,7 +179,7 @@ export const JackpotScreen: React.FC = () => {
               {pool.matches.map((m, idx) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3"
+                  className="wp-card-interactive flex items-center justify-between gap-2 rounded-2xl p-3"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-[var(--wp-muted)]">
@@ -198,10 +201,10 @@ export const JackpotScreen: React.FC = () => {
                         type="button"
                         disabled={pool.status !== 'open'}
                         onClick={() => setPicks((prev) => ({ ...prev, [m.id]: opt }))}
-                        className={`h-8 w-9 rounded-lg text-xs font-black transition disabled:opacity-50 ${
+                        className={`h-10 w-10 rounded-lg text-xs font-black transition disabled:opacity-50 ${
                           picks[m.id] === opt
-                            ? 'bg-[#16A34A] text-white'
-                            : 'border border-[var(--wp-border)] bg-[var(--wp-surface-variant)]'
+                            ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] shadow-sm'
+                            : 'border border-[var(--wp-border)] bg-[var(--wp-surface-2)] hover:border-[var(--wp-primary)]/40'
                         }`}
                       >
                         {opt}
@@ -211,12 +214,12 @@ export const JackpotScreen: React.FC = () => {
                 </div>
               ))}
 
-              <div className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3.5 flex items-center justify-between gap-3">
+              <div className="wp-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-xs">
                   <div className="font-bold">
                     {Object.keys(picks).length} / {pool.matches.length} Selected
                   </div>
-                  <div className="text-[var(--wp-muted)]">
+                  <div className="text-[var(--wp-muted)] wp-tabular">
                     Ticket: {currency} {MoneyFormatter.intComma(CurrencyConverter.convertFromTzs(pool.ticketPriceTzs, currency))} · {sw ? 'Salio:' : 'Balance:'} {currency} {MoneyFormatter.tsh(wallet?.balance ?? 0)}
                   </div>
                 </div>
@@ -224,7 +227,7 @@ export const JackpotScreen: React.FC = () => {
                   type="button"
                   disabled={pool.status !== 'open'}
                   onClick={handleSubmitJackpot}
-                  className="rounded-xl bg-[#16A34A] px-5 py-2.5 text-xs font-black text-white shadow disabled:opacity-45"
+                  className="wp-btn-primary min-h-[42px] rounded-xl px-5 py-2.5 text-xs disabled:opacity-45"
                 >
                   {pool.status !== 'open' ? pool.status.toUpperCase() : sw ? 'Weka Jackpot' : 'Submit Jackpot'}
                 </button>

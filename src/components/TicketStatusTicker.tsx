@@ -28,28 +28,29 @@ export const TicketStatusTicker: React.FC = () => {
   if (liveLegMatches.length === 0) return null;
 
   return (
-    <div className="no-print bg-[#0E1722] border-b border-emerald-500/30 text-[11px] py-1.5 px-3">
-      <div className="max-w-7xl mx-auto flex items-center gap-3 overflow-x-auto no-scrollbar">
-        <span className="shrink-0 inline-flex items-center gap-1 font-extrabold text-emerald-400">
-          <Radio size={12} className="animate-pulse text-rose-400" />
-          {sw ? 'Tiketi Zako Live:' : 'Your Open Tickets Live:'}
+    <div className="no-print border-b border-[var(--wp-primary)]/20 bg-[var(--wp-surface)]/95 px-3 py-1.5 backdrop-blur-sm">
+      <div className="mx-auto flex max-w-[1440px] items-center gap-2.5 overflow-x-auto no-scrollbar">
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-extrabold text-[var(--wp-primary)]">
+          <Radio size={12} className="animate-pulse text-[var(--wp-live)]" />
+          {sw ? 'Tiketi Zako Live:' : 'Live Open Tickets:'}
         </span>
         {liveLegMatches.map(({ bet, leg }) => {
           const m = matches.find((x) => x.id === leg.matchId)!;
           return (
             <button
               key={`${bet.id}-${leg.id}`}
+              type="button"
               onClick={() => navigate(`bet/${bet.id}`)}
-              className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[var(--wp-surface)] border border-[var(--wp-border)] hover:border-[var(--wp-primary)] transition"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] px-2.5 py-1 text-[11px] transition hover:border-[var(--wp-primary)]/50"
             >
-              <span className="text-[var(--wp-live)] font-bold">
+              <span className="wp-tabular font-bold text-[var(--wp-live)]">
                 {MatchTimeFormatter.formatCompactLiveTime(m)}
               </span>
               <span className="font-semibold text-[var(--wp-text)]">
                 {m.home.shortName || m.home.name.slice(0, 3)} {m.homeScore}-{m.awayScore}{' '}
                 {m.away.shortName || m.away.name.slice(0, 3)}
               </span>
-              <span className="text-[var(--wp-gold)] font-bold">({leg.selectionLabel})</span>
+              <span className="font-bold text-[var(--wp-primary)]">({leg.selectionLabel})</span>
             </button>
           );
         })}
