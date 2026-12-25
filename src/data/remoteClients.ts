@@ -28,7 +28,7 @@ function deriveElapsedFootballClock(kickoffIso: string): { minute: number; perio
 let loggedUpcomingSample = false;
 
 export interface FeedDebugDiagnostic {
-  id: 'pinnodds' | 'moviodds' | 'fanline' | 'apifootball' | 'sportsapipro';
+  id: 'pinnodds' | 'sharpapi' | 'moviodds' | 'fanline' | 'apifootball' | 'sportsapipro';
   name: string;
   configured: boolean;
   httpStatus: number | string | null;
@@ -2506,6 +2506,232 @@ interface TelemetryRowInput {
   updatedAt?: string;
 }
 
+interface SharpApiTeamRef {
+  id?: string;
+  name?: string;
+  abbreviation?: string;
+  logo?: string | null;
+}
+
+interface SharpApiOddItem {
+  id?: string;
+  sportsbook?: string;
+  event_id?: string;
+  event_uuid?: string;
+  sport?: string;
+  league?: string;
+  home_team?: string;
+  away_team?: string;
+  market_type?: string;
+  selection?: string;
+  selection_type?: string;
+  team_side?: string;
+  odds_decimal?: number;
+  line?: number | null;
+  event_start_time?: string;
+  is_live?: boolean;
+  is_active?: boolean;
+  is_main_line?: boolean;
+  home?: SharpApiTeamRef;
+  away?: SharpApiTeamRef;
+  sport_ref?: { id?: string; name?: string };
+  league_ref?: { id?: string; label?: string };
+}
+
+interface SharpApiBundlePayload {
+  configured?: boolean;
+  odds?: unknown[];
+}
+
+const SHARP_BOOK_PRIORITY: Record<string, number> = {
+  pinnacle: 1,
+  betfair: 2,
+  draftkings: 3,
+  fanduel: 4,
+  betmgm: 5,
+  caesars: 6,
+  bet365: 7,
+};
+
+function formatSharpLeagueName(rawLeague: string): string {
+  const cleaned = rawLeague.replace(/_-_/g, ' · ').replace(/[_-]+/g, ' ').trim();
+  if (!cleaned) return 'International';
+  return cleaned.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+}
+
+export function parseSharpApiBundle(bundle: SharpApiBundlePayload | null | undefined): MatchRow[] {
+  if (!bundle || !Array.isArray(bundle.odds) || bundle.odds.length === 0) return [];
+
+  const events = new Map<
+    string,
+    {
+      sample: SharpApiOddItem;
+      quotes: Map<string, { item: SharpApiOddItem; priority: number }>;
+    }
+  >();
+
+  for (const raw of bundle.odds) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as SharpApiOddItem;
+    if (item.is_active === false) continue;
+    const eventId = String(item.event_id || item.event_uuid || '').trim();
+    const homeName = String(item.home?.name || item.home_team || '').trim();
+    const awayName = String(item.away?.name || item.away_team || '').trim();
+    const price = parseRealOdd(item.odds_decimal);
+    if (!eventId || !homeName || !awayName || !price || price <= 1.01) continue;
+
+    const book = String(item.sportsbook || '').trim().toLowerCase();
+    const priority = SHARP_BOOK_PRIORITY[book] ?? 99;
+    const mktType = String(item.market_type || 'moneyline').trim().toLowerCase();
+    const selType = String(item.selection_type || item.team_side || item.selection || '').trim().toLowerCase();
+    const lineKey = item.line != null && Number.isFinite(Number(item.line)) ? String(item.line) : 'main';
+    const quoteKey = `${mktType}|${lineKey}|${selType}`;
+
+    let bucket = events.get(eventId);
+    if (!bucket) {
+      bucket = { sample: item, quotes: new Map() };
+      events.set(eventId, bucket);
+    }
+    const existing = bucket.quotes.get(quoteKey);
+    if (!existing || priority < existing.priority) {
+      bucket.quotes.set(quoteKey, { item, priority });
+    }
+  }
+
+  const out: MatchRow[] = [];
+  for (const [eventId, bucket] of events.entries()) {
+    const s = bucket.sample;
+    const rawSport = String(s.sport_ref?.id || s.sport || 'football').toLowerCase();
+    const sport =
+      rawSport === 'soccer'
+        ? { slug: 'football', name: 'Football' }
+        : rawSport === 'football'
+          ? { slug: 'american_football', name: 'American Football' }
+          : normalizeSportSlug(s.sport_ref?.name || rawSport);
+
+    const homeName = String(s.home?.name || s.home_team || 'Home').trim();
+    const awayName = String(s.away?.name || s.away_team || 'Away').trim();
+    const rawLeague = String(s.league_ref?.label || formatSharpLeagueName(String(s.league || '')));
+    const kickoff = String(s.event_start_time || new Date().toISOString());
+    const isLive = Boolean(s.is_live);
+    const matchId = `sharp-${eventId}`;
+
+    const mlOdds: Odd[] = [];
+    const grouped = new Map<string, { code: string; name: string; odds: Odd[] }>();
+
+    for (const { item } of bucket.quotes.values()) {
+      const dec = parseRealOdd(item.odds_decimal);
+      if (!dec || dec <= 1.01) continue;
+      const mktType = String(item.market_type || 'moneyline').trim().toLowerCase();
+      const selType = String(item.selection_type || item.team_side || '').trim().toLowerCase();
+      const lineNum = item.line != null && Number.isFinite(Number(item.line)) ? Number(item.line) : null;
+
+      if (mktType === 'moneyline' || mktType === '3way_moneyline' || mktType === 'match_winner') {
+        const label =
+          selType === 'home'
+            ? '1'
+            : selType === 'away'
+              ? '2'
+              : selType === 'draw' || selType === 'tie'
+                ? 'X'
+                : String(item.selection || '').trim();
+        if (!label) continue;
+        mlOdds.push({
+          id: `${matchId}-ml-${label.toLowerCase()}`,
+          label,
+          price: round2(dec),
+          status: 'open',
+        });
+      } else if (mktType === 'total' || mktType === 'totals') {
+        if (lineNum == null) continue;
+        const side = selType.includes('over') ? 'Over' : selType.includes('under') ? 'Under' : '';
+        if (!side) continue;
+        const key = `OU_${lineNum}`;
+        const grp = grouped.get(key) || { code: 'TOTAL', name: `Over/Under ${lineNum}`, odds: [] };
+        grp.odds.push({
+          id: `${matchId}-ou-${lineNum}-${side.toLowerCase()}`,
+          label: `${side} ${lineNum}`,
+          price: round2(dec),
+          status: 'open',
+        });
+        grouped.set(key, grp);
+      } else if (mktType === 'spread' || mktType === 'point_spread' || mktType === 'asian_handicap') {
+        if (lineNum == null) continue;
+        const side = selType === 'home' ? '1' : selType === 'away' ? '2' : '';
+        if (!side) continue;
+        const key = `SPREAD_${Math.abs(lineNum)}`;
+        const grp = grouped.get(key) || { code: 'HDP', name: `Handicap ${lineNum > 0 ? `+${lineNum}` : lineNum}`, odds: [] };
+        grp.odds.push({
+          id: `${matchId}-hdp-${side}-${lineNum}`,
+          label: `${side} (${lineNum > 0 ? `+${lineNum}` : lineNum})`,
+          price: round2(dec),
+          status: 'open',
+        });
+        grouped.set(key, grp);
+      }
+    }
+
+    const markets: Market[] = [];
+    if (mlOdds.length > 0) {
+      const hasDraw = mlOdds.some((o) => o.label === 'X');
+      const order: Record<string, number> = { '1': 0, X: 1, '2': 2 };
+      mlOdds.sort((a, b) => (order[a.label] ?? 9) - (order[b.label] ?? 9));
+      const rawMl: Market = {
+        id: `${matchId}-1x2`,
+        code: hasDraw ? '1X2' : 'ML',
+        name: hasDraw ? '1X2' : 'Moneyline',
+        odds: mlOdds,
+      };
+      if (marketHasValidOdds(rawMl)) {
+        markets.push(rawMl);
+      }
+    }
+
+    for (const [k, grp] of grouped.entries()) {
+      if (grp.odds.length >= 2) {
+        markets.push({
+          id: `${matchId}-${k}`,
+          code: grp.code,
+          name: grp.name,
+          odds: grp.odds,
+        });
+      }
+    }
+
+    if (markets.length === 0) continue;
+
+    out.push({
+      id: matchId,
+      kickoff,
+      status: isLive ? 'live' : 'upcoming',
+      homeScore: 0,
+      awayScore: 0,
+      liveMinute: null,
+      livePeriod: isLive ? 'LIVE' : null,
+      league: {
+        id: `sharp-${String(s.league || 'intl').toLowerCase()}`,
+        name: rawLeague,
+        country: s.league_ref?.label || null,
+        sport,
+      },
+      home: {
+        name: homeName,
+        shortName: s.home?.abbreviation || null,
+        logoUrl: s.home?.logo || (sport.slug === 'football' ? resolveFootballLogoUrl(homeName) : null),
+      },
+      away: {
+        name: awayName,
+        shortName: s.away?.abbreviation || null,
+        logoUrl: s.away?.logo || (sport.slug === 'football' ? resolveFootballLogoUrl(awayName) : null),
+      },
+      markets,
+      stats: null,
+    });
+  }
+
+  return out;
+}
+
 let lastFeedDiagnostics: FeedDebugDiagnostic[] = [];
 
 export const RemoteFeedClient = {
@@ -2581,6 +2807,7 @@ export const RemoteFeedClient = {
       error?: string;
       telemetry?: TelemetryRowInput[];
       pinnodds?: PinnOddsBundlePayload;
+      sharpapi?: SharpApiBundlePayload;
       moviodds?: unknown[];
       fanline?: unknown[];
       apifootball?: ApiFootballBundlePayload;
@@ -2605,6 +2832,12 @@ export const RemoteFeedClient = {
     // 1. PinnOdds real Pinnacle sharp live & prematch odds, live scores/minutes, & nested specials
     const pinnOddsRows = b.pinnodds ? parsePinnOddsBundle(b.pinnodds) : [];
     for (const row of pinnOddsRows) {
+      upsertRow(row);
+    }
+
+    // 1b. SharpAPI multi-sportsbook live & prematch odds (NBA, Soccer, Basketball, Tennis, NFL, NHL)
+    const sharpApiRows = b.sharpapi ? parseSharpApiBundle(b.sharpapi) : [];
+    for (const row of sharpApiRows) {
       upsertRow(row);
     }
 
@@ -2698,6 +2931,7 @@ export const RemoteFeedClient = {
     };
     lastFeedDiagnostics = [
       buildDiag('pinnodds', 'PinnOdds (Pinnacle)', pinnOddsRows),
+      buildDiag('sharpapi', 'SharpAPI Multi-Book', sharpApiRows),
       buildDiag('moviodds', 'MoviOdds', moviRows),
       buildDiag('fanline', 'FanLineWire', fanlineRows),
       buildDiag('apifootball', 'API-Football v3', apiFootballRows),
@@ -2750,6 +2984,30 @@ export const RemoteFeedClient = {
       if (!res.ok) return [];
       const json = await safeReadJson<PinnOddsBundlePayload>(res);
       return parsePinnOddsBundle(json);
+    } catch {
+      return [];
+    }
+  },
+
+  async fetchSharpApi(params?: {
+    sport?: string;
+    league?: string;
+    market?: string;
+    is_live?: boolean;
+    limit?: number;
+  }): Promise<MatchRow[]> {
+    try {
+      const qs = new URLSearchParams();
+      if (params?.sport) qs.set('sport', params.sport);
+      if (params?.league) qs.set('league', params.league);
+      if (params?.market) qs.set('market', params.market);
+      if (params?.is_live != null) qs.set('is_live', String(params.is_live));
+      if (params?.limit) qs.set('limit', String(params.limit));
+      const url = qs.toString() ? `/api/feeds/sharpapi?${qs.toString()}` : '/api/feeds/sharpapi';
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const json = await safeReadJson<SharpApiBundlePayload>(res);
+      return parseSharpApiBundle(json);
     } catch {
       return [];
     }

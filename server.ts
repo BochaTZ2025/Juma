@@ -120,7 +120,7 @@ function setCached(key: string, data: unknown, ttlMs: number) {
 }
 
 interface FeedTelemetryRow {
-  id: 'moviodds' | 'fanline' | 'apifootball' | 'sportsapipro' | 'pinnodds' | 'espn' | 'sportscore';
+  id: 'moviodds' | 'fanline' | 'apifootball' | 'sportsapipro' | 'pinnodds' | 'sharpapi' | 'espn' | 'sportscore';
   name: string;
   configured: boolean;
   status: 'ok' | 'degraded' | 'unconfigured' | 'idle';
@@ -148,6 +148,20 @@ const feedTelemetry: Record<FeedTelemetryRow['id'], FeedTelemetryRow> = {
     rawSample: null,
     cacheKey: 'pinnodds_bundle',
     ttlSec: 360,
+  },
+  sharpapi: {
+    id: 'sharpapi',
+    name: 'SharpAPI Multi-Book Live & Prematch',
+    configured: Boolean(cleanEnvKey('SHARPAPI_API_KEY')),
+    status: cleanEnvKey('SHARPAPI_API_KEY') ? 'idle' : 'unconfigured',
+    httpStatus: null,
+    lastFetchedAt: null,
+    latencyMs: null,
+    itemCount: 0,
+    error: null,
+    rawSample: null,
+    cacheKey: 'sharpapi_bundle',
+    ttlSec: 60,
   },
   moviodds: {
     id: 'moviodds',
@@ -1312,6 +1326,161 @@ async function fetchPinnOddsBundle(): Promise<{
   return { configured: true, liveEvents: [], prematchEvents: [] };
 }
 
+const SHARPAPI_BASE = 'https://api.sharpapi.io/api/v1';
+
+interface SharpApiBundle {
+  configured: boolean;
+  odds: unknown[];
+}
+
+async function fetchSharpApiQuery(
+  apiKey: string,
+  queryPath: string,
+  timeoutMs = 8500
+): Promise<{ status: number; data: unknown[]; error: string | null }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${SHARPAPI_BASE}${queryPath}`, {
+      headers: {
+        'X-API-Key': apiKey,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    let parsed: unknown = null;
+    try {
+      parsed = text ? JSON.parse(text) : null;
+    } catch {
+      parsed = null;
+    }
+    if (!res.ok) {
+      const msg =
+        parsed && typeof parsed === 'object' && 'error' in parsed
+          ? String((parsed as { error?: unknown }).error || `HTTP ${res.status}`)
+          : `HTTP ${res.status}`;
+      return { status: res.status, data: [], error: msg };
+    }
+    const items =
+      parsed && typeof parsed === 'object' && Array.isArray((parsed as { data?: unknown }).data)
+        ? ((parsed as { data: unknown[] }).data)
+        : Array.isArray(parsed)
+          ? parsed
+          : [];
+    return { status: res.status, data: items, error: null };
+  } catch (err) {
+    return {
+      status: 0,
+      data: [],
+      error: err instanceof Error ? err.message : 'Network error',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchSharpApiBundle(): Promise<SharpApiBundle> {
+  const apiKey = cleanEnvKey('SHARPAPI_API_KEY');
+  if (!apiKey) {
+    updateFeedTelemetry('sharpapi', {
+      configured: false,
+      status: 'unconfigured',
+      itemCount: 0,
+      error: null,
+    });
+    return { configured: false, odds: [] };
+  }
+
+  const cached = getCached('sharpapi_bundle') as SharpApiBundle | null;
+  if (cached) return cached;
+
+  const cooldownUntil = getCached('sharpapi_429_cooldown') as number | null;
+  const staleBundle = getCached('sharpapi_bundle_stale') as SharpApiBundle | null;
+  if (cooldownUntil && Date.now() < cooldownUntil) {
+    return staleBundle ?? { configured: true, odds: [] };
+  }
+
+  const t0 = Date.now();
+  const queries = [
+    '/odds?is_live=true&limit=100',
+    '/odds?league=nba&market=moneyline&limit=40',
+    '/odds?sport=soccer&market=moneyline&limit=120',
+    '/odds?sport=basketball&market=moneyline&limit=60',
+    '/odds?sport=tennis&market=moneyline&limit=60',
+    '/odds?sport=football&market=moneyline&limit=40',
+    '/odds?sport=hockey&market=moneyline&limit=40',
+  ];
+
+  const results = await Promise.all(queries.map((q) => fetchSharpApiQuery(apiKey, q)));
+  const seen = new Set<string>();
+  const odds: unknown[] = [];
+  let hitRateLimit = false;
+  let lastHttpStatus: number | null = null;
+  let lastErr: string | null = null;
+
+  for (const r of results) {
+    if (r.status > 0) lastHttpStatus = r.status;
+    if (r.status === 429) hitRateLimit = true;
+    if (r.error && !lastErr) lastErr = r.error;
+    for (const item of r.data) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      if (obj.is_active === false) continue;
+      const dec = Number(obj.odds_decimal);
+      if (!Number.isFinite(dec) || dec <= 1.01) continue;
+      const id = String(obj.id || `${obj.event_id}:${obj.sportsbook}:${obj.market_type}:${obj.selection_type}`);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      odds.push(obj);
+    }
+  }
+
+  if (hitRateLimit) {
+    setCached('sharpapi_429_cooldown', Date.now() + 60_000, 60_000);
+  }
+
+  if (odds.length > 0) {
+    const bundle: SharpApiBundle = { configured: true, odds };
+    setCached('sharpapi_bundle', bundle, 60_000);
+    setCached('sharpapi_bundle_stale', bundle, 3_600_000);
+    updateFeedTelemetry('sharpapi', {
+      configured: true,
+      status: 'ok',
+      httpStatus: 200,
+      latencyMs: Date.now() - t0,
+      itemCount: odds.length,
+      error: hitRateLimit ? 'Rate limited (partial results)' : null,
+      rawSample: odds[0] ?? null,
+    });
+    return bundle;
+  }
+
+  if (staleBundle) {
+    updateFeedTelemetry('sharpapi', {
+      configured: true,
+      status: 'ok',
+      httpStatus: hitRateLimit ? 429 : (lastHttpStatus ?? 200),
+      latencyMs: Date.now() - t0,
+      itemCount: staleBundle.odds.length,
+      error: lastErr,
+      rawSample: staleBundle.odds[0] ?? null,
+    });
+    return staleBundle;
+  }
+
+  updateFeedTelemetry('sharpapi', {
+    configured: true,
+    status: 'degraded',
+    httpStatus: hitRateLimit ? 429 : lastHttpStatus,
+    latencyMs: Date.now() - t0,
+    itemCount: 0,
+    error: lastErr || 'No active odds returned',
+    rawSample: lastErr ? { error: lastErr } : null,
+  });
+  return { configured: true, odds: [] };
+}
+
 const ESPN_LEAGUE_MAP: Record<string, { path: string; name: string; country: string; sport: string }> = {
   'premier-league': { path: 'soccer/eng.1', name: 'Premier League', country: 'England', sport: 'football' },
   championship: { path: 'soccer/eng.2', name: 'EFL Championship', country: 'England', sport: 'football' },
@@ -1584,6 +1753,7 @@ async function fetchSportsbookBundle() {
   const tBundleStart = Date.now();
   const [
     pinnOddsBundle,
+    sharpApiBundle,
     moviBundle,
     fanlineBundle,
     apiFootballBundle,
@@ -1598,6 +1768,10 @@ async function fetchSportsbookBundle() {
       configured: Boolean(cleanEnvKey('PINNODDS_API_KEY')),
       liveEvents: [],
       prematchEvents: [],
+    })),
+    fetchSharpApiBundle().catch(() => ({
+      configured: Boolean(cleanEnvKey('SHARPAPI_API_KEY')),
+      odds: [],
     })),
     fetchMoviOddsPayloads().catch(() => ({ payloads: [], configured: false })),
     fetchFanlinePayloads().catch(() => ({ payloads: [], configured: false })),
@@ -1661,6 +1835,7 @@ async function fetchSportsbookBundle() {
     controls: st.controls,
     telemetry: Object.values(feedTelemetry),
     pinnodds: pinnOddsBundle,
+    sharpapi: sharpApiBundle,
     moviodds: moviBundle.payloads,
     fanline: fanlineBundle.payloads,
     apifootball: apiFootballBundle,
@@ -2122,6 +2297,7 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
         (crashRoom?.getSnapshot().connectedPlayers ?? 0) + (jetxRoom?.getSnapshot().connectedPlayers ?? 0),
       feeds: {
         pinnodds: Boolean(cleanEnvKey('PINNODDS_API_KEY')),
+        sharpapi: Boolean(cleanEnvKey('SHARPAPI_API_KEY')),
         moviodds: Boolean(cleanEnvKey('MOVIODDS_API_KEY')),
         fanline: Boolean(cleanEnvKey('FANLINEWIRE_API_KEY')),
         apifootball: Boolean(cleanEnvKey('API_FOOTBALL_KEY')),
@@ -2147,6 +2323,7 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
         ok: false,
         error: 'Live sports feed unavailable',
         pinnodds: { configured: Boolean(cleanEnvKey('PINNODDS_API_KEY')), liveEvents: [], prematchEvents: [] },
+        sharpapi: { configured: Boolean(cleanEnvKey('SHARPAPI_API_KEY')), odds: [] },
         moviodds: [],
         fanline: [],
         apifootball: { configured: false, liveFixtures: [], todayFixtures: [], liveOdds: [], todayOdds: [] },
@@ -2171,6 +2348,7 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
         const bundle = (await fetchSportsbookBundle()) as Record<string, unknown>;
         const st = loadServerState();
         const pinn = bundle.pinnodds as { liveEvents?: unknown[]; prematchEvents?: unknown[] } | undefined;
+        const sharp = bundle.sharpapi as { odds?: unknown[] } | undefined;
         const payload = {
           ts: new Date().toISOString(),
           controls: st.controls,
@@ -2180,6 +2358,7 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
           announcements: st.announcements.filter((a) => a.active),
           movioddsCount: Array.isArray(bundle.moviodds) ? bundle.moviodds.length : 0,
           pinnoddsCount: (pinn?.liveEvents?.length ?? 0) + (pinn?.prematchEvents?.length ?? 0),
+          sharpapiCount: Array.isArray(sharp?.odds) ? sharp.odds.length : 0,
         };
         res.write(`event: sportsbook-sync\ndata: ${JSON.stringify(payload)}\n\n`);
       } catch {
@@ -2208,6 +2387,53 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
         error: feedTelemetry.pinnodds.error,
       });
     }
+  });
+
+  // SharpAPI proxy (https://docs.sharpapi.io/en/)
+  app.get('/api/feeds/sharpapi', async (req, res) => {
+    const apiKey = cleanEnvKey('SHARPAPI_API_KEY');
+    if (!apiKey) {
+      res.json({ configured: false, odds: [], source: 'sharpapi', error: 'SHARPAPI_API_KEY not configured' });
+      return;
+    }
+    const sport = String(req.query.sport || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const league = String(req.query.league || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const market = String(req.query.market || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const isLive = req.query.is_live === 'true' ? 'true' : req.query.is_live === 'false' ? 'false' : '';
+    const limitNum = Math.max(1, Math.min(200, Number(req.query.limit) || 50));
+
+    // When called without custom filters, serve the cached aggregated bundle
+    if (!sport && !league && !market && !isLive) {
+      const bundle = await fetchSharpApiBundle();
+      res.json({ ...bundle, source: 'sharpapi', error: feedTelemetry.sharpapi.error });
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (sport) params.set('sport', sport);
+    if (league) params.set('league', league);
+    if (market) params.set('market', market);
+    if (isLive) params.set('is_live', isLive);
+    params.set('limit', String(limitNum));
+
+    const cacheKey = `sharpapi_q_${params.toString()}`;
+    const hit = getCached(cacheKey);
+    if (hit) {
+      res.json(hit);
+      return;
+    }
+
+    const r = await fetchSharpApiQuery(apiKey, `/odds?${params.toString()}`);
+    const out = {
+      configured: true,
+      odds: r.data,
+      source: 'sharpapi',
+      error: r.error,
+    };
+    if (r.status >= 200 && r.status < 300) {
+      setCached(cacheKey, out, 30_000);
+    }
+    res.status(r.status >= 200 && r.status < 500 && r.status !== 0 ? (r.status === 429 ? 429 : 200) : 502).json(out);
   });
 
   app.get('/api/feeds/pinnodds/event/:id', async (req, res) => {
@@ -5261,6 +5487,7 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
       'sportsbook_bundle',
       'pinnodds_live_cache',
       'pinnodds_prematch_cache',
+      'sharpapi_bundle',
       'moviodds_payloads',
       'fanline_payloads',
       'apifootball_live',
