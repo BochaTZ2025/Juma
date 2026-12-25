@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -2059,25 +2060,36 @@ function runAutoSettlementScan(bundle: Record<string, unknown>) {
   if (changed) saveServerState();
 }
 
-async function startServer() {
-  const app = express();
-  const server = http.createServer(app);
-  const crashRoom = new CrashRoomServer('aviator');
-  const jetxRoom = new CrashRoomServer('jetx');
+const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 
-  server.on('upgrade', (req, socket, head) => {
-    const rawUrl = req.url || '';
-    const pathname = rawUrl.split('?')[0];
-    if (pathname === '/ws/crash') {
-      const url = new URL(rawUrl, 'http://localhost');
-      const room = url.searchParams.get('room');
-      if (room === 'jetx') {
-        jetxRoom.handleUpgrade(req, socket, head);
-      } else {
-        crashRoom.handleUpgrade(req, socket, head);
+export interface CreateAppOptions {
+  withWebSockets?: boolean;
+  serveStatic?: boolean;
+}
+
+export async function createExpressApp(options: CreateAppOptions = {}) {
+  const withWebSockets = options.withWebSockets ?? !IS_VERCEL;
+  const serveStatic = options.serveStatic ?? !IS_VERCEL;
+  const app = express();
+  const server = withWebSockets ? http.createServer(app) : null;
+  const crashRoom = withWebSockets ? new CrashRoomServer('aviator') : null;
+  const jetxRoom = withWebSockets ? new CrashRoomServer('jetx') : null;
+
+  if (server && crashRoom && jetxRoom) {
+    server.on('upgrade', (req, socket, head) => {
+      const rawUrl = req.url || '';
+      const pathname = rawUrl.split('?')[0];
+      if (pathname === '/ws/crash') {
+        const url = new URL(rawUrl, 'http://localhost');
+        const room = url.searchParams.get('room');
+        if (room === 'jetx') {
+          jetxRoom.handleUpgrade(req, socket, head);
+        } else {
+          crashRoom.handleUpgrade(req, socket, head);
+        }
       }
-    }
-  });
+    });
+  }
 
   app.set('trust proxy', 1);
   app.use(
@@ -2106,7 +2118,8 @@ async function startServer() {
       ok: true,
       service: 'winpari-web',
       syncedUsers: Object.keys(st.userSnapshots).length,
-      crashPlayers: crashRoom.getSnapshot().connectedPlayers + jetxRoom.getSnapshot().connectedPlayers,
+      crashPlayers:
+        (crashRoom?.getSnapshot().connectedPlayers ?? 0) + (jetxRoom?.getSnapshot().connectedPlayers ?? 0),
       feeds: {
         pinnodds: Boolean(cleanEnvKey('PINNODDS_API_KEY')),
         moviodds: Boolean(cleanEnvKey('MOVIODDS_API_KEY')),
@@ -5928,7 +5941,9 @@ async function startServer() {
   });
 
   // --- Banner Management (Admin CRUD, Secure Server File Storage & Public Live Retrieval) ---
-  const BANNER_UPLOADS_DIR = path.resolve(process.cwd(), 'data', 'banner-uploads');
+  const BANNER_UPLOADS_DIR = IS_VERCEL
+    ? path.join(os.tmpdir(), 'winpari-banner-uploads')
+    : path.resolve(process.cwd(), 'data', 'banner-uploads');
   const BANNER_FILE_RE = /^bnr-[a-f0-9]{16,32}\.(png|jpg|jpeg|webp)$/;
   const BANNER_UPLOAD_PREFIX = '/api/banners/uploads/';
   const VALID_BANNER_PLACEMENTS = new Set<string>(BANNER_PLACEMENTS.map((p) => p.id));
@@ -6408,27 +6423,37 @@ async function startServer() {
     next(err);
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true, allowedHosts: true, hmr: false, ws: false },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+  if (serveStatic) {
+    if (process.env.NODE_ENV !== 'production') {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true, allowedHosts: true, hmr: false, ws: false },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distDir = path.resolve(__dirname, 'dist');
+      app.use(express.static(distDir));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.join(distDir, 'index.html'));
+      });
+    }
   }
 
+  return { app, server };
+}
+
+async function startServer() {
+  const { server } = await createExpressApp({ withWebSockets: true, serveStatic: true });
+  if (!server) return;
   server.listen(PORT, HOST, () => {
     console.log(`WinPari server running at http://${HOST}:${PORT}`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start WinPari server:', err);
-  process.exit(1);
-});
+if (!IS_VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start WinPari server:', err);
+    process.exit(1);
+  });
+}

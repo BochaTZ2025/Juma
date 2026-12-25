@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { CurrencyConverter, TicketCodeHelper, getCountryByCode } from '../src/domain/businessLogic.ts';
 import { SEEDED_BONUS_CAMPAIGNS } from '../src/data/seeder.ts';
@@ -231,7 +232,10 @@ export interface ServerPersistState {
   audioErrors: AudioErrorRecord[];
 }
 
-const DATA_FILE = path.resolve(process.cwd(), '.winpari-data.json');
+const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+const DATA_FILE = IS_VERCEL
+  ? path.join(os.tmpdir(), '.winpari-data.json')
+  : path.resolve(process.cwd(), '.winpari-data.json');
 
 const DEFAULT_JACKPOT_CONFIGS: AdminJackpotPoolConfig[] = [
   {
@@ -434,13 +438,23 @@ function getSessionSecret(st?: ServerPersistState): string {
   return state.sessionSecret;
 }
 
+let loggedWriteError = false;
+
 export function saveServerState(): void {
   const st = loadServerState();
   const tmpFile = `${DATA_FILE}.tmp.${process.pid}`;
   try {
     fs.writeFileSync(tmpFile, JSON.stringify(st, null, 2), { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmpFile, DATA_FILE);
-  } catch {
+  } catch (err) {
+    if (!loggedWriteError) {
+      loggedWriteError = true;
+      console.warn(
+        '[WinPari store] Failed to write state file:',
+        DATA_FILE,
+        err instanceof Error ? err.message : String(err)
+      );
+    }
     try {
       if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
     } catch {

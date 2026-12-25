@@ -14,6 +14,7 @@ import { Lang } from '../domain/types';
 import { useApp } from '../state/AppContext';
 import { safeReadJson } from '../utils/safeFetch';
 import { PaymentLogoBadge } from '../components/PaymentLogoBadge';
+import { WinpariWordmark } from '../components/WinpariBrandLogo';
 
 export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string }> = ({
   initialMode = 'login',
@@ -186,6 +187,9 @@ export const AuthScreen: React.FC<{ initialMode?: string; initialPromo?: string 
       </div>
 
       <div className="mb-5 text-center">
+        <div className="mb-3 flex justify-center text-[var(--wp-text)]">
+          <WinpariWordmark className="h-8 w-auto" pariColor="currentColor" title="Winpari" />
+        </div>
         <h1 className="text-2xl font-black">
           {mode === 'register'
             ? 'Join WinPari Worldwide'

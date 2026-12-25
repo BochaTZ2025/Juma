@@ -5,6 +5,7 @@ import { CountryHelper } from '../domain/businessLogic';
 import { Lang } from '../domain/types';
 import { usePwaInstallPrompt } from './PwaHelpers';
 import { PaymentLogoBadge } from './PaymentLogoBadge';
+import { WinpariIconMark, WinpariWordmark } from './WinpariBrandLogo';
 
 export const Footer: React.FC = () => {
   const { siteSettings, lang, navigate, session } = useApp();
@@ -29,11 +30,12 @@ export const Footer: React.FC = () => {
         {/* Official Web / PWA App Install Banner */}
         <div className="wp-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--wp-primary)]/25 bg-[var(--wp-primary)]/12">
-              <Smartphone className="h-5 w-5 text-[var(--wp-primary)]" />
-            </div>
+            <WinpariIconMark className="h-11 w-11 shadow-[0_6px_18px_rgba(0,217,130,0.18)]" />
             <div>
-              <div className="text-sm font-black tracking-tight text-[var(--wp-text)]">WinPari App</div>
+              <div className="flex items-center gap-2 text-[var(--wp-text)]">
+                <WinpariWordmark className="h-5 w-auto" pariColor="currentColor" title="Winpari" />
+                <span className="text-[11px] font-black uppercase tracking-wider text-[var(--wp-primary)]">App</span>
+              </div>
               <div className="text-xs text-[var(--wp-muted)]">
                 {sw ? 'Web App · Android & iOS PWA' : 'Official Web App · Android & iOS'}
               </div>
