@@ -1,6 +1,6 @@
 # WinPari Web
 
-Tanzania & Uganda sportsbook, live odds, betslip, Aviator, casino games, virtual football, and admin console rewritten in React + TypeScript + Vite + Express.
+Global sportsbook, live odds, betslip, Aviator, casino games, virtual football, and admin console rewritten in React + TypeScript + Vite + Express.
 
 ## Features
 - **Sportsbook & Live Betting**: Live in-play scores/minute ticker, upcoming filters (`6h`, `today`, `tomorrow`, `weekend`), A–Z league browser, full market modal with stats & timeline, and Bet Builder.
