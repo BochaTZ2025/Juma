@@ -33,6 +33,7 @@ import { AdminCasinoManager } from '../components/AdminCasinoManager';
 import { AdminMatchManager } from '../components/AdminMatchManager';
 import { AdminMonitoringPanel } from '../components/AdminMonitoringPanel';
 import { AdminTronManager } from '../components/AdminTronManager';
+import { AdminWithdrawalManager } from '../components/AdminWithdrawalManager';
 import { AdminSupportInbox, type SupportChatTicket } from '../components/ProfessionalSupportChat';
 import { TronMark } from '../components/TronDepositPanel';
 import { localEngine } from '../data/localEngine';
@@ -58,7 +59,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { safeReadJson, safeReadJsonOrNull } from '../utils/safeFetch';
 
-type AdminTabId = 'overview' | 'monitoring' | 'payment_agents' | 'tron' | 'users' | 'betslips' | 'matches' | 'promos' | 'banners' | 'casino' | 'support' | 'platform';
+type AdminTabId = 'overview' | 'monitoring' | 'payment_agents' | 'withdrawals' | 'tron' | 'users' | 'betslips' | 'matches' | 'promos' | 'banners' | 'casino' | 'support' | 'platform';
 
 interface AdminAllBetRow {
   id: string;
@@ -1344,6 +1345,7 @@ export const AdminScreen: React.FC = () => {
       items: [
         { id: 'overview', label: 'Overview & Deposits', icon: <Coins className="h-4 w-4" /> },
         { id: 'payment_agents', label: 'Country Agents', icon: <UserCheck className="h-4 w-4" />, badge: pendingAgentCount },
+        { id: 'withdrawals', label: 'Withdrawals & FX', icon: <Globe className="h-4 w-4" /> },
         { id: 'tron', label: 'TRON (TRC-20)', icon: <TronMark className="h-4 w-4" />, badge: pendingTronCount },
         { id: 'users', label: 'Users & RBAC', icon: <Users className="h-4 w-4" />, badge: serverUsers.length || undefined },
         { id: 'betslips', label: 'Betslips', icon: <Receipt className="h-4 w-4" /> },
@@ -1521,6 +1523,15 @@ export const AdminScreen: React.FC = () => {
           {/* ==================== TAB: COUNTRY PAYMENT AGENTS ==================== */}
           {activeTab === 'payment_agents' && (
             <AdminAgentDepositManager
+              authHeaders={authHeaders}
+              onToast={showToast}
+              onDataChanged={() => void loadAdminServerData()}
+            />
+          )}
+
+          {/* ==================== TAB: INTERNATIONAL WITHDRAWALS & FX ==================== */}
+          {activeTab === 'withdrawals' && (
+            <AdminWithdrawalManager
               authHeaders={authHeaders}
               onToast={showToast}
               onDataChanged={() => void loadAdminServerData()}

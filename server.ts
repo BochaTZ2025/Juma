@@ -9,6 +9,7 @@ import { CrashRoomServer } from './server/crashRoom.ts';
 import { registerAgentDepositRoutes } from './server/agentDepositRoutes.ts';
 import { registerCashoutAndWalletRoutes } from './server/cashoutAndWalletRoutes.ts';
 import { registerCasinoRoutes } from './server/casinoRoutes.ts';
+import { registerWithdrawalRoutes } from './server/withdrawalRoutes.ts';
 import {
   CountryHelper,
   CurrencyConverter,
@@ -6627,6 +6628,13 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
     getBearerAuth,
     requireStaffRoles,
     recordAdminAudit,
+  });
+
+  registerWithdrawalRoutes(app, {
+    getBearerAuth,
+    requireStaffRoles,
+    recordAdminAudit,
+    bumpUserServerVersion,
   });
 
   app.use('/api', (_req, res) => {

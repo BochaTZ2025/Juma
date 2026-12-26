@@ -420,6 +420,23 @@ export class CrashRoomServer {
   private handleClientMessage(ws: AuthedWs, msg: Record<string, unknown>) {
     const type = String(msg.type || '');
 
+    if (type === 'ping') {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(
+          JSON.stringify({
+            type: 'pong',
+            payload: {
+              ts: Date.now(),
+              phase: this.phase,
+              roundId: this.roundId,
+              multiplier: this.currentMult,
+            },
+          })
+        );
+      }
+      return;
+    }
+
     if (type === 'join_bet') {
       if (!ws.auth) {
         this.sendError(ws, 'Please sign in to place a bet.');
@@ -636,7 +653,22 @@ export class CrashRoomServer {
     }
   }
 
-  public getSnapshot() {
+  public getSnapshot(forUid?: string) {
+    const myActiveBets = forUid
+      ? this.bets
+          .filter((b) => b.userId === forUid)
+          .map((b) => ({
+            id: b.id,
+            roundId: this.roundId,
+            stake: b.stake,
+            currency: b.currency,
+            autoCashout: b.autoCashout,
+            cashedOutAt: b.cashedOutAt,
+            payout: b.payout,
+            settled: b.settled,
+          }))
+      : undefined;
+
     return {
       room: this.roomIdPrefix,
       gameId: this.gameId,
@@ -658,6 +690,7 @@ export class CrashRoomServer {
         cashedOutAt: b.cashedOutAt,
         payout: b.payout,
       })),
+      ...(myActiveBets !== undefined ? { myActiveBets } : {}),
       chat: this.chat.slice(-25),
       activeRain: this.activeRain
         ? {
@@ -671,9 +704,9 @@ export class CrashRoomServer {
     };
   }
 
-  private sendStateTo(ws: WebSocket) {
+  private sendStateTo(ws: AuthedWs) {
     if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'state', payload: this.getSnapshot() }));
+      ws.send(JSON.stringify({ type: 'state', payload: this.getSnapshot(ws.auth?.uid) }));
     }
   }
 

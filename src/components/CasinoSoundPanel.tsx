@@ -211,21 +211,43 @@ export const CasinoSoundPanel: React.FC<CasinoSoundPanelProps> = ({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  CasinoAudioManager.unlock();
-                  CasinoAudioManager.playEffect('cashout');
-                }}
-                className="wp-btn-secondary h-9 flex-1 rounded-xl text-xs"
-              >
-                Test Sound
-              </button>
+            <div className="space-y-2 pt-1">
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    CasinoAudioManager.unlock();
+                    CasinoAudioManager.playEffect('chip');
+                  }}
+                  className="wp-btn-secondary h-9 rounded-xl text-[11px]"
+                >
+                  Chip
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    CasinoAudioManager.unlock();
+                    CasinoAudioManager.playEffect('cashout');
+                  }}
+                  className="wp-btn-secondary h-9 rounded-xl text-[11px]"
+                >
+                  Cashout
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    CasinoAudioManager.unlock();
+                    CasinoAudioManager.playEffect('win', { intensity: 0.9 });
+                  }}
+                  className="wp-btn-secondary h-9 rounded-xl text-[11px]"
+                >
+                  Win
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="wp-btn-primary h-9 flex-1 rounded-xl text-xs"
+                className="wp-btn-primary h-10 w-full rounded-xl text-xs"
               >
                 Done
               </button>
@@ -254,6 +276,7 @@ const ToggleRow: React.FC<{
     <button
       type="button"
       role="switch"
+      aria-label={label}
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={`h-6 w-11 rounded-full p-0.5 transition ${
@@ -281,6 +304,7 @@ const SliderRow: React.FC<{
     </div>
     <input
       type="range"
+      aria-label={label}
       min={0}
       max={100}
       value={Math.round(value * 100)}

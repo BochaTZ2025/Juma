@@ -37,6 +37,7 @@ import { CasinoMyHistorySection } from './casino/CasinoHistoryAndFeed';
 import { BannerCarousel } from '../components/BannerCarousel';
 import { Footer } from '../components/Footer';
 import { WinpariIconMark } from '../components/WinpariBrandLogo';
+import { JetXScreen } from './AviatorScreen';
 
 const FAV_KEY = 'winpari_casino_favs_v1';
 const RECENT_KEY = 'winpari_casino_recent_v1';
@@ -76,21 +77,9 @@ function resolveGameLogo(game: Pick<CasinoGame, 'id' | 'imageUrl'>): string {
   return GAME_HTML_MAP[game.id]?.img || NEW_GAME_IMAGES[game.id] || game.imageUrl || '/assets/img_casino_golden7.jpg';
 }
 
-function ribbonClass(ribbon?: string): string {
-  switch (ribbon) {
-    case 'HOT':
-      return 'bg-[#00D982] text-[#04120B]';
-    case 'POPULAR':
-      return 'bg-[#20F59A] text-[#04120B]';
-    case 'NEW':
-      return 'bg-[#EAB308] text-[#2D1B06]';
-    default:
-      return 'bg-black/75 text-[#20F59A] border border-[#00D982]/40';
-  }
-}
-
 function useLiveCasinoCatalog(fallback: CasinoGame[]) {
   const [catalog, setCatalog] = useState<CasinoGame[]>(fallback);
+  const [loading, setLoading] = useState<boolean>(fallback.length === 0);
   useEffect(() => {
     let active = true;
     fetch('/api/casino/catalog')
@@ -100,18 +89,21 @@ function useLiveCasinoCatalog(fallback: CasinoGame[]) {
           setCatalog(d.games as CasinoGame[]);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
   }, []);
-  return catalog;
+  return { catalog, loading };
 }
 
 export const CasinoScreen: React.FC = () => {
   const { lang, session, wallet, casinoGames, casinoHistory, navigate, showToast } = useApp();
   const sw = lang === Lang.SW;
-  const catalog = useLiveCasinoCatalog(casinoGames);
+  const { catalog, loading } = useLiveCasinoCatalog(casinoGames);
   const [cat, setCat] = useState('ALL');
   const [query, setQuery] = useState('');
   const [favs, setFavs] = useState<string[]>(() => readStringList(FAV_KEY));
@@ -136,6 +128,8 @@ export const CasinoScreen: React.FC = () => {
 
   const toggleFav = (e: React.MouseEvent, gameId: string) => {
     e.stopPropagation();
+    CasinoAudioManager.unlock();
+    CasinoAudioManager.playEffect('click');
     setFavs((prev) => {
       const next = prev.includes(gameId) ? prev.filter((id) => id !== gameId) : [...prev, gameId];
       try {
@@ -175,21 +169,23 @@ export const CasinoScreen: React.FC = () => {
           ? true
           : cat === 'POPULAR'
             ? Boolean(g.isPopular || g.ribbon === 'POPULAR' || g.ribbon === 'HOT')
-            : cat === 'NEW'
-              ? Boolean(g.isNew || g.ribbon === 'NEW')
+            : cat === 'CRASH'
+              ? g.category === 'crash'
               : cat === 'SLOTS'
                 ? g.category === 'slots'
-                : cat === 'TABLE'
-                  ? g.category === 'table' || g.category === 'live'
-                  : cat === 'CRASH'
-                    ? g.category === 'crash'
-                    : cat === 'ARCADE'
-                      ? g.category === 'arcade'
-                      : cat === 'FAVOURITES'
-                        ? favs.includes(g.id)
-                        : cat === 'RECENT'
-                          ? recentIds.includes(g.id)
-                          : true;
+                : cat === 'LIVE CASINO'
+                  ? g.category === 'live' || g.category === 'crash' || g.id === 'cg-roulette' || g.id === 'cg-blackjack' || g.id === 'cg-baccarat'
+                  : cat === 'ROULETTE'
+                    ? g.id === 'cg-roulette' || g.name.toLowerCase().includes('roulette')
+                    : cat === 'BLACKJACK'
+                      ? g.id === 'cg-blackjack' || g.name.toLowerCase().includes('blackjack')
+                      : cat === 'TABLE GAMES'
+                        ? g.category === 'table' || g.id === 'cg-roulette' || g.id === 'cg-blackjack' || g.id === 'cg-baccarat' || g.id === 'cg-sicbo' || g.id === 'cg-poker'
+                        : cat === 'FAVOURITES'
+                          ? favs.includes(g.id)
+                          : cat === 'RECENT'
+                            ? recentIds.includes(g.id)
+                            : true;
       const matchesSearch =
         !q ||
         g.name.toLowerCase().includes(q) ||
@@ -340,18 +336,33 @@ export const CasinoScreen: React.FC = () => {
         {/* Category Tabs + Search Bar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
-            {['ALL', 'POPULAR', 'NEW', 'SLOTS', 'CRASH', 'TABLE', 'ARCADE', 'FAVOURITES', 'RECENT'].map((c) => (
+            {[
+              { id: 'ALL', label: 'All' },
+              { id: 'POPULAR', label: 'Popular' },
+              { id: 'CRASH', label: 'Crash' },
+              { id: 'SLOTS', label: 'Slots' },
+              { id: 'LIVE CASINO', label: 'Live Casino' },
+              { id: 'ROULETTE', label: 'Roulette' },
+              { id: 'BLACKJACK', label: 'Blackjack' },
+              { id: 'TABLE GAMES', label: 'Table Games' },
+              { id: 'FAVOURITES', label: `Favourites${favs.length ? ` (${favs.length})` : ''}` },
+              { id: 'RECENT', label: 'Recent' },
+            ].map((item) => (
               <button
-                key={c}
+                key={item.id}
                 type="button"
-                onClick={() => setCat(c)}
-                className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-lg px-3 text-[11px] font-extrabold tracking-wide transition ${
-                  cat === c
+                onClick={() => {
+                  CasinoAudioManager.unlock();
+                  CasinoAudioManager.playEffect('click');
+                  setCat(item.id);
+                }}
+                className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition ${
+                  cat === item.id
                     ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)] shadow-sm'
                     : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:border-[var(--wp-primary)]/40 hover:text-[var(--wp-text)]'
                 }`}
               >
-                {c}
+                {item.label}
               </button>
             ))}
           </div>
@@ -360,18 +371,44 @@ export const CasinoScreen: React.FC = () => {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--wp-muted)]" />
             <input
               type="text"
+              aria-label="Search casino games"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={sw ? 'Tafuta mchezo...' : 'Search 14 games...'}
-              className="wp-input h-10 w-full rounded-xl pl-9 pr-3 text-xs font-semibold"
+              placeholder={sw ? 'Tafuta mchezo...' : 'Search games...'}
+              className="wp-input h-10 w-full rounded-xl pl-9 pr-3 text-xs font-medium"
             />
           </div>
         </div>
 
-        {/* Game Grid */}
-        {filtered.length === 0 ? (
-          <div className="wp-card rounded-2xl p-8 text-center text-xs text-[var(--wp-muted)]">
-            No games match this filter. Try switching to ALL or clearing your search.
+        {/* Game Grid / Skeletons / Empty State */}
+        {loading ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 lg:gap-4" aria-label="Loading games">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="overflow-hidden rounded-2xl border border-[var(--wp-border)] bg-[var(--wp-card)]">
+                <div className="wp-skeleton aspect-[16/10] w-full" />
+                <div className="space-y-2 p-3">
+                  <div className="wp-skeleton h-4 w-2/3 rounded" />
+                  <div className="wp-skeleton h-3 w-1/3 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="wp-card space-y-3 rounded-2xl p-10 text-center">
+            <p className="text-sm font-semibold text-[var(--wp-text)]">No matching games found</p>
+            <p className="text-xs text-[var(--wp-muted)]">
+              Try another category or clear your search filter to view all available titles.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setCat('ALL');
+                setQuery('');
+              }}
+              className="wp-btn-secondary inline-flex h-10 items-center rounded-xl px-4 text-xs"
+            >
+              Clear filters
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 lg:gap-4">
@@ -380,13 +417,17 @@ export const CasinoScreen: React.FC = () => {
               return (
                 <div
                   key={game.id}
-                  onClick={() => openGame(game)}
+                  onClick={() => {
+                    CasinoAudioManager.unlock();
+                    CasinoAudioManager.playEffect('click');
+                    openGame(game);
+                  }}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') openGame(game);
                   }}
-                  className="wp-card-interactive group relative cursor-pointer overflow-hidden rounded-2xl text-left"
+                  className="wp-card-interactive group relative cursor-pointer overflow-hidden rounded-2xl text-left transition active:scale-[0.985]"
                 >
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#080D0B]">
                     <img
@@ -395,38 +436,31 @@ export const CasinoScreen: React.FC = () => {
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080D0B]/90 via-transparent to-black/20" />
-                    {game.maintenanceMode ? (
-                      <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-black text-slate-950">
-                        <Wrench className="h-2.5 w-2.5" /> MAINT
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080D0B]/88 via-transparent to-black/20" />
+                    {game.maintenanceMode && (
+                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                        <Wrench className="h-2.5 w-2.5" /> Maintenance
                       </span>
-                    ) : game.ribbon ? (
-                      <span
-                        className={`absolute left-2 top-2 rounded-md px-2 py-0.5 text-[10px] font-black tracking-wide ${ribbonClass(
-                          game.ribbon
-                        )}`}
-                      >
-                        {game.ribbon}
-                      </span>
-                    ) : null}
+                    )}
                     <button
                       type="button"
                       onClick={(e) => toggleFav(e, game.id)}
-                      aria-label={isFav ? 'Remove favourite' : 'Add favourite'}
-                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"
+                      aria-label={isFav ? `Remove ${game.name} from favourites` : `Add ${game.name} to favourites`}
+                      className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition hover:bg-black/80"
                     >
-                      <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-rose-500 text-rose-500' : 'text-white/75'}`} />
+                      <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-rose-500 text-rose-500' : 'text-white/80'}`} />
                     </button>
-                    <span className="absolute bottom-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-[#20F59A]">
-                      In-House · Fair
-                    </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 p-3">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-black text-[var(--wp-text)]">{game.name}</div>
-                      <div className="truncate text-[10px] capitalize text-[var(--wp-muted)]">{game.category}</div>
+                      <div className="truncate text-sm font-bold text-[var(--wp-text)]">{game.name}</div>
+                      <div className="flex items-center gap-1.5 truncate text-[11px] text-[var(--wp-muted)]">
+                        <span className="capitalize">{game.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Fair</span>
+                      </div>
                     </div>
-                    <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[var(--wp-primary)]/15 px-2.5 text-[11px] font-extrabold text-[var(--wp-primary)] transition group-hover:bg-[var(--wp-primary)] group-hover:text-[var(--wp-primary-fg)]">
+                    <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[var(--wp-primary)]/14 px-2.5 text-[11px] font-bold text-[var(--wp-primary)] transition group-hover:bg-[var(--wp-primary)] group-hover:text-[var(--wp-primary-fg)]">
                       <Play className="h-3 w-3 fill-current" />
                       Play
                     </span>
@@ -456,7 +490,7 @@ export const CasinoScreen: React.FC = () => {
 export const CasinoPlayScreen: React.FC<{ gameId: string }> = ({ gameId }) => {
   const { lang, session, wallet, casinoGames, casinoHistory, casinoSoundEnabled, navigate, refreshAll, showToast } =
     useApp();
-  const catalog = useLiveCasinoCatalog(casinoGames);
+  const { catalog } = useLiveCasinoCatalog(casinoGames);
   const game = catalog.find((g) => g.id === gameId);
   const htmlConfig = GAME_HTML_MAP[gameId];
   const isReactServerGame = ['cg-mines', 'cg-plinko', 'cg-baccarat', 'cg-sicbo', 'cg-keno', 'cg-poker'].includes(
@@ -652,6 +686,8 @@ export const CasinoPlayScreen: React.FC<{ gameId: string }> = ({ gameId }) => {
               <VideoPokerGame onBalanceSync={handleBalanceSync} onOpenFairness={handleOpenFair} />
             )}
           </>
+        ) : gameId === 'cg-jetx' ? (
+          <JetXScreen />
         ) : (
           <CrashGameFrame
             assetFileName={htmlConfig?.asset || 'golden777.html'}

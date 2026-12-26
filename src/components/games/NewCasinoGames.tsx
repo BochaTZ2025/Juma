@@ -37,38 +37,92 @@ const StakeBar: React.FC<{
   setStake: (v: string) => void;
   currency: string;
   disabled?: boolean;
-}> = ({ stake, setStake, currency, disabled }) => (
-  <div className="space-y-1.5">
-    <div className="flex items-center justify-between text-[11px] font-bold text-[#9BAAA1]">
-      <span>Stake ({currency})</span>
-      <div className="flex gap-1">
-        {[100, 500, 1000, 5000].map((v) => (
+  potentialMultiplier?: number;
+}> = ({ stake, setStake, currency, disabled, potentialMultiplier }) => {
+  const { session, wallet } = useApp();
+  const balance = session ? (wallet?.balance ?? 0) : 0;
+  const stakeNum = Number(stake) || 0;
+  const overBalance = Boolean(session && stakeNum > balance);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-semibold text-[#9BAAA1]">
+        <span>
+          Stake ({currency})
+          {session && (
+            <span className="ml-2 font-normal text-white/60 tabular-nums">
+              Bal: {MoneyFormatter.money(balance, currency)}
+            </span>
+          )}
+        </span>
+        <div className="flex gap-1">
           <button
-            key={v}
             type="button"
             disabled={disabled}
             onClick={() => {
               CasinoAudioManager.unlock();
               CasinoAudioManager.playEffect('chip');
-              setStake(String(v));
+              setStake(String(Math.max(100, Math.round(stakeNum / 2))));
             }}
-            className="rounded-md border border-white/10 bg-[#142019] px-2 py-0.5 text-[10px] font-extrabold text-white hover:border-[#00D982]/60 disabled:opacity-40"
+            className="min-h-[28px] rounded-md border border-white/10 bg-[#142019] px-2 text-[10px] font-bold text-[#4ef5b0] hover:border-[#00D982]/60 disabled:opacity-40"
           >
-            {v >= 1000 ? `${v / 1000}k` : v}
+            ½
           </button>
-        ))}
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              CasinoAudioManager.unlock();
+              CasinoAudioManager.playEffect('chip');
+              setStake(String(Math.max(100, stakeNum * 2)));
+            }}
+            className="min-h-[28px] rounded-md border border-white/10 bg-[#142019] px-2 text-[10px] font-bold text-[#4ef5b0] hover:border-[#00D982]/60 disabled:opacity-40"
+          >
+            2×
+          </button>
+          {[100, 500, 1000, 5000].map((v) => (
+            <button
+              key={v}
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                CasinoAudioManager.unlock();
+                CasinoAudioManager.playEffect('chip');
+                setStake(String(v));
+              }}
+              className="min-h-[28px] rounded-md border border-white/10 bg-[#142019] px-2 text-[10px] font-bold text-white hover:border-[#00D982]/60 disabled:opacity-40"
+            >
+              {v >= 1000 ? `${v / 1000}k` : v}
+            </button>
+          ))}
+        </div>
+      </div>
+      <input
+        type="number"
+        aria-label={`Stake amount in ${currency}`}
+        value={stake}
+        disabled={disabled}
+        onChange={(e) => setStake(e.target.value)}
+        className={`wp-input h-11 w-full rounded-xl px-3 text-sm font-black tabular-nums disabled:opacity-50 ${
+          overBalance ? 'border-rose-500/70 focus:border-rose-500' : ''
+        }`}
+        min={1}
+      />
+      <div className="flex items-center justify-between text-[11px]">
+        {overBalance ? (
+          <span className="font-semibold text-rose-400">Insufficient balance for this stake</span>
+        ) : (
+          <span className="text-[#9BAAA1]">Server-verified payout</span>
+        )}
+        {potentialMultiplier && stakeNum > 0 && (
+          <span className="tabular-nums font-semibold text-[#4ef5b0]">
+            Est: {MoneyFormatter.money(stakeNum * potentialMultiplier, currency)}
+          </span>
+        )}
       </div>
     </div>
-    <input
-      type="number"
-      value={stake}
-      disabled={disabled}
-      onChange={(e) => setStake(e.target.value)}
-      className="wp-input h-10 w-full rounded-xl px-3 text-sm font-black tabular-nums disabled:opacity-50"
-      min={1}
-    />
-  </div>
-);
+  );
+};
 
 const CardView: React.FC<{ card: PlayingCard; held?: boolean; onClick?: () => void }> = ({
   card,
@@ -79,8 +133,14 @@ const CardView: React.FC<{ card: PlayingCard; held?: boolean; onClick?: () => vo
   return (
     <button
       type="button"
-      onClick={onClick}
-      className={`relative flex h-24 w-16 flex-col items-center justify-between rounded-xl border-2 bg-white p-1.5 shadow-lg transition sm:h-28 sm:w-20 ${
+      onClick={() => {
+        if (onClick) {
+          CasinoAudioManager.unlock();
+          CasinoAudioManager.playEffect('click');
+          onClick();
+        }
+      }}
+      className={`wp-card-deal relative flex h-24 w-16 flex-col items-center justify-between rounded-xl border-2 bg-white p-1.5 shadow-lg transition sm:h-28 sm:w-20 ${
         held ? 'border-[#00D982] -translate-y-1.5 ring-2 ring-[#00D982]/40' : 'border-slate-200'
       } ${onClick ? 'cursor-pointer hover:-translate-y-1' : 'cursor-default'}`}
     >

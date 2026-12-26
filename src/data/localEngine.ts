@@ -803,8 +803,7 @@ class LocalBackendEngineImpl {
 
     const before = u.wallet.balance;
     u.wallet.balance = round2(before - amount);
-    const limitTzs = u.kyc.kycStatus === 'verified' ? 250_000 : 25_000;
-    const isInstantApproved = amount <= CurrencyConverter.convertFromTzs(limitTzs, u.currency);
+    u.wallet.lockedBalance = round2((u.wallet.lockedBalance ?? 0) + amount);
 
     const reqId = uid('wd');
     this.db.withdrawals.unshift({
@@ -816,7 +815,7 @@ class LocalBackendEngineImpl {
       country: u.country,
       network,
       accountNumber,
-      status: isInstantApproved ? 'approved' : 'pending',
+      status: 'pending',
       createdAt: new Date().toISOString(),
     });
     this.addStatement(
@@ -826,14 +825,12 @@ class LocalBackendEngineImpl {
       before,
       u.wallet.balance,
       reqId,
-      `${network} -> ${accountNumber}${isInstantApproved ? ' (Auto-Instant)' : ''}`
+      `${network} -> ${accountNumber} (Pending Admin Review)`
     );
     this.addNotification(
       u,
-      isInstantApproved ? 'Instant Payout Sent!' : 'Withdrawal Request',
-      isInstantApproved
-        ? `${u.currency} ${amount.toLocaleString()} was sent via Instant Payout.`
-        : `Withdrawal request for ${u.currency} ${amount.toLocaleString()} via ${network} is pending review.`,
+      'Withdrawal Pending Review',
+      `Withdrawal request for ${u.currency} ${amount.toLocaleString()} via ${network} is pending admin review.`,
       'wallet'
     );
     this.save();

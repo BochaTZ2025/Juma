@@ -39,6 +39,7 @@ import { Lang } from '../domain/types';
 import { useApp } from '../state/AppContext';
 import { safeReadJson } from '../utils/safeFetch';
 import { AgentDepositPanel } from '../components/AgentDepositPanel';
+import { CountryWithdrawalPanel } from '../components/CountryWithdrawalPanel';
 import { PaymentLogoBadge } from '../components/PaymentLogoBadge';
 import { TronDepositPanel, TronMark } from '../components/TronDepositPanel';
 import { WalletBucketsCard } from '../components/WalletBucketsCard';
@@ -922,9 +923,9 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
           </span>
           <span className="text-[var(--wp-border)]">·</span>
           <span>
-            {sw ? 'Ukomo wa Papo Hapo:' : 'Instant Limit:'}{' '}
+            {sw ? 'Utoaji Pesa:' : 'Withdrawals:'}{' '}
             <strong className="text-[var(--wp-success)]">
-              {isKycVerified ? 'KYC Verified' : 'Standard'} ({MoneyFormatter.money(instantLimitLocal, session.currency)})
+              {sw ? 'Ukaguzi wa Admin (Pending)' : 'Admin Verified (Starts Pending)'}
             </strong>
           </span>
         </div>
@@ -2006,114 +2007,7 @@ export const WalletScreen: React.FC<{ initialTab?: string }> = ({ initialTab = '
         </div>
       )}
 
-      {tab === 'withdraw' && (
-        <form onSubmit={handleWithdraw} className="wp-card rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="rounded-xl border border-[var(--wp-primary)]/30 bg-[var(--wp-primary)]/10 p-3.5 text-xs space-y-1">
-            <div className="flex items-center gap-1.5 font-extrabold text-[var(--wp-success)]">
-              <Coins className="h-4 w-4" />
-              <span>Instant Payout ({isKycVerified ? 'KYC Verified' : 'Standard'})</span>
-            </div>
-            <div className="text-[11px] text-[var(--wp-muted)]">
-              {sw ? (
-                <>
-                  Maombi chini ya <strong>{MoneyFormatter.money(instantLimitLocal, session.currency)}</strong> yanatumwa papo hapo bila kusubiri!
-                </>
-              ) : (
-                <>
-                  Requests under <strong>{MoneyFormatter.money(instantLimitLocal, session.currency)}</strong> are processed automatically via Instant Payout!
-                </>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-bold">
-              {sw ? 'Njia / Mtandao wa Kupokea' : 'Withdrawal Method / Network'}
-            </label>
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {[
-                ...(supportsUssd
-                  ? [
-                      { value: 'M-Pesa', label: 'M-Pesa' },
-                      { value: 'Mixx by Yas', label: 'Mixx by Yas' },
-                      { value: 'Airtel Money', label: 'Airtel Money' },
-                      { value: 'HaloPesa', label: 'HaloPesa' },
-                      { value: 'MTN MoMo', label: 'MTN MoMo' },
-                    ]
-                  : []),
-                { value: 'Mastercard / Bank Card', label: 'Mastercard' },
-              ].map((opt) => {
-                const active = wdNetwork === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setWdNetwork(opt.value)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
-                      active
-                        ? 'border-[var(--wp-gold)] bg-[var(--wp-gold)]/15 text-[var(--wp-text)]'
-                        : 'border-[var(--wp-border)] bg-[var(--wp-bg)] text-[var(--wp-muted)] hover:border-[var(--wp-gold)]/40'
-                    }`}
-                  >
-                    <PaymentLogoBadge provider={opt.value} size="xs" />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-2">
-              <PaymentLogoBadge provider={wdNetwork} size="sm" />
-              <select
-                value={wdNetwork}
-                onChange={(e) => setWdNetwork(e.target.value)}
-                className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 py-2.5 text-sm font-bold"
-              >
-                {supportsUssd && (
-                  <>
-                    <option value="M-Pesa">Vodacom M-Pesa</option>
-                    <option value="Mixx by Yas">Tigo Mixx by Yas</option>
-                    <option value="Airtel Money">Airtel Money</option>
-                    <option value="HaloPesa">Halotel HaloPesa</option>
-                    <option value="MTN MoMo">MTN Mobile Money (UG)</option>
-                  </>
-                )}
-                <option value="Mastercard / Bank Card">Mastercard / Bank Card</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold">
-              {wdNetwork === 'Mastercard / Bank Card'
-                ? sw ? 'Namba ya Kadi / Akaunti' : 'Card / Account Number'
-                : sw ? 'Namba ya Simu' : 'Phone Number'}
-            </label>
-            <input
-              type="tel"
-              value={wdAccount}
-              onChange={(e) => setWdAccount(e.target.value)}
-              className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 py-2.5 text-sm font-bold"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold">
-              {sw ? 'Kiasi' : 'Amount'} ({session.currency} {MoneyFormatter.intComma(countryLimits.minWithdrawal)} –{' '}
-              {MoneyFormatter.intComma(countryLimits.maxWithdrawal)})
-            </label>
-            <input
-              type="number"
-              value={wdAmount}
-              onChange={(e) => setWdAmount(e.target.value)}
-              className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-bg)] px-3 py-2.5 text-base font-black"
-            />
-          </div>
-            <button
-            type="submit"
-            className="wp-btn-primary h-12 w-full rounded-xl text-sm"
-          >
-            {sw ? 'TOA PESA SASA' : 'WITHDRAW NOW'}
-          </button>
-        </form>
-      )}
+      {tab === 'withdraw' && <CountryWithdrawalPanel />}
 
       {tab === 'history' && (
         <div className="space-y-3">

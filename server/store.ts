@@ -24,6 +24,20 @@ import type {
   WalletLedgerEntry,
 } from '../src/domain/types.ts';
 import { DEFAULT_CASINO_CATALOG } from './casinoEngine.ts';
+import type {
+  AgentAssignment,
+  AgentPayoutRecord,
+  CountryPaymentMethod,
+  ExchangeRateRecord,
+  InternationalPayoutSetting,
+  SavedRecipientAccount,
+  WithdrawalAgent,
+  WithdrawalCountry,
+  WithdrawalFeeRecord,
+  WithdrawalFeeSetting,
+  WithdrawalRecord,
+  WithdrawalStatusHistoryEntry,
+} from '../src/domain/withdrawalTypes.ts';
 
 export interface ServerSessionRecord {
   sessionId: string;
@@ -230,6 +244,18 @@ export interface ServerPersistState {
   walletLedger: WalletLedgerEntry[];
   bettingErrors: BettingErrorRecord[];
   audioErrors: AudioErrorRecord[];
+  withdrawalCountries?: WithdrawalCountry[];
+  withdrawalMethods?: CountryPaymentMethod[];
+  withdrawalAgents?: WithdrawalAgent[];
+  withdrawalFeeSettings?: WithdrawalFeeSetting[];
+  internationalPayoutSettings?: InternationalPayoutSetting;
+  exchangeRateRecords?: ExchangeRateRecord[];
+  withdrawals?: WithdrawalRecord[];
+  withdrawalStatusHistory?: WithdrawalStatusHistoryEntry[];
+  withdrawalFeeRecords?: WithdrawalFeeRecord[];
+  agentPayoutRecords?: AgentPayoutRecord[];
+  savedRecipientAccounts?: SavedRecipientAccount[];
+  agentAssignments?: AgentAssignment[];
 }
 
 const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);

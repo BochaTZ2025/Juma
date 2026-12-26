@@ -118,6 +118,7 @@ export const CrashGameFrame: React.FC<CrashGameFrameProps> = ({
     const onMessage = async (ev: MessageEvent) => {
       const win = iframeRef.current?.contentWindow;
       if (!win || ev.source !== win) return;
+      if (ev.origin !== window.location.origin && ev.origin !== 'null') return;
       const d = ev.data as Record<string, unknown> | null;
       if (!d || typeof d !== 'object') return;
 
@@ -125,23 +126,43 @@ export const CrashGameFrame: React.FC<CrashGameFrameProps> = ({
         postSync();
         return;
       }
-      if (d.type === 'winpari-audio-effect' && typeof d.name === 'string') {
-        CasinoAudioManager.unlock();
-        CasinoAudioManager.playEffect(d.name as CasinoSoundEffect, {
-          pitch: typeof d.pitch === 'number' ? d.pitch : undefined,
-          intensity: typeof d.intensity === 'number' ? d.intensity : undefined,
-        });
+      if (d.type === 'winpari-audio-effect') {
+        const effectName = typeof d.effect === 'string' ? d.effect : typeof d.name === 'string' ? d.name : '';
+        if (effectName) {
+          const opts = (d.opts && typeof d.opts === 'object' ? (d.opts as Record<string, unknown>) : {}) || {};
+          const pitchVal = typeof opts.pitch === 'number' ? opts.pitch : typeof d.pitch === 'number' ? d.pitch : undefined;
+          const intensityVal =
+            typeof opts.intensity === 'number'
+              ? opts.intensity
+              : typeof d.intensity === 'number'
+                ? d.intensity
+                : undefined;
+          CasinoAudioManager.unlock();
+          CasinoAudioManager.playEffect(effectName as CasinoSoundEffect, {
+            pitch: pitchVal,
+            intensity: intensityVal,
+          });
+        }
         return;
       }
-      if (d.type === 'winpari-audio-loop' && typeof d.name === 'string') {
-        const loop = d.name as CasinoLoopType;
-        if (d.action === 'start') {
-          CasinoAudioManager.unlock();
-          CasinoAudioManager.startLoop(loop);
-        } else if (d.action === 'intensity' && typeof d.value === 'number') {
-          CasinoAudioManager.updateLoopIntensity(loop, d.value);
-        } else if (d.action === 'stop') {
-          CasinoAudioManager.stopLoop(loop);
+      if (d.type === 'winpari-audio-loop') {
+        if (d.action === 'stopAll') {
+          CasinoAudioManager.stopAllLoops();
+          return;
+        }
+        const loopName = typeof d.loopId === 'string' ? d.loopId : typeof d.name === 'string' ? d.name : '';
+        if (loopName) {
+          const loop = loopName as CasinoLoopType;
+          const intensityVal =
+            typeof d.intensity === 'number' ? d.intensity : typeof d.value === 'number' ? d.value : 0;
+          if (d.action === 'start') {
+            CasinoAudioManager.unlock();
+            CasinoAudioManager.startLoop(loop);
+          } else if (d.action === 'intensity') {
+            CasinoAudioManager.updateLoopIntensity(loop, intensityVal);
+          } else if (d.action === 'stop') {
+            CasinoAudioManager.stopLoop(loop);
+          }
         }
         return;
       }

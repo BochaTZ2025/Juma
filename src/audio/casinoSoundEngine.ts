@@ -91,6 +91,7 @@ function clamp01(v: number): number {
 interface ActiveLoopHandle {
   stop: (fadeMs?: number) => void;
   setIntensity?: (value: number) => void;
+  setVolume?: (volume: number) => void;
 }
 
 class CasinoAudioManagerImpl {
@@ -368,6 +369,7 @@ class CasinoAudioManagerImpl {
 
   public setAviatorVolume(vol: number) {
     this.prefs.aviatorVolume = clamp01(vol);
+    this.loops.get('aviatorEngine')?.setVolume?.(this.prefs.aviatorVolume);
     this.savePrefs();
   }
 
@@ -379,6 +381,7 @@ class CasinoAudioManagerImpl {
 
   public setJetxVolume(vol: number) {
     this.prefs.jetxVolume = clamp01(vol);
+    this.loops.get('jetxEngine')?.setVolume?.(this.prefs.jetxVolume);
     this.savePrefs();
   }
 
@@ -595,8 +598,11 @@ class CasinoAudioManagerImpl {
       oscFilt.frequency.setValueAtTime(isJet ? 260 : 210, now);
 
       const loopGain = ctx.createGain();
+      let gameVol = isJet ? this.prefs.jetxVolume : this.prefs.aviatorVolume;
+      let lastIntensity = 0;
+      const baseLevel = isJet ? 0.13 : 0.1;
       loopGain.gain.setValueAtTime(0.001, now);
-      loopGain.gain.linearRampToValueAtTime(isJet ? 0.14 : 0.11, now + 0.35);
+      loopGain.gain.linearRampToValueAtTime((isJet ? 0.14 : 0.11) * gameVol, now + 0.35);
 
       const oscGain = ctx.createGain();
       oscGain.gain.setValueAtTime(isJet ? 0.22 : 0.35, now);
@@ -611,21 +617,41 @@ class CasinoAudioManagerImpl {
       noise.start(now);
       osc.start(now);
 
+      let stopped = false;
       this.loops.set(id, {
         setIntensity: (val: number) => {
-          const k = clamp01(val);
+          if (stopped) return;
+          lastIntensity = clamp01(val);
           const t = ctx.currentTime;
-          filter.frequency.setTargetAtTime((isJet ? 240 : 180) + k * (isJet ? 820 : 540), t, 0.08);
-          osc.frequency.setTargetAtTime((isJet ? 72 : 84) + k * (isJet ? 120 : 92), t, 0.08);
-          loopGain.gain.setTargetAtTime((isJet ? 0.13 : 0.1) + k * 0.1, t, 0.1);
+          filter.frequency.setTargetAtTime((isJet ? 240 : 180) + lastIntensity * (isJet ? 860 : 580), t, 0.08);
+          osc.frequency.setTargetAtTime((isJet ? 72 : 84) + lastIntensity * (isJet ? 132 : 98), t, 0.08);
+          loopGain.gain.setTargetAtTime((baseLevel + lastIntensity * 0.11) * gameVol, t, 0.09);
+        },
+        setVolume: (vol: number) => {
+          if (stopped) return;
+          gameVol = clamp01(vol);
+          loopGain.gain.setTargetAtTime((baseLevel + lastIntensity * 0.11) * gameVol, ctx.currentTime, 0.06);
         },
         stop: (fadeMs = 180) => {
+          if (stopped) return;
+          stopped = true;
           try {
             const t = ctx.currentTime;
             loopGain.gain.cancelScheduledValues(t);
             loopGain.gain.setTargetAtTime(0.0001, t, Math.max(0.02, fadeMs / 4000));
             setTimeout(() => {
-              try { noise.stop(); osc.stop(); loopGain.disconnect(); } catch { /* ignore */ }
+              try {
+                noise.stop();
+                osc.stop();
+                noise.disconnect();
+                osc.disconnect();
+                filter.disconnect();
+                oscFilt.disconnect();
+                oscGain.disconnect();
+                loopGain.disconnect();
+              } catch {
+                /* ignore */
+              }
             }, fadeMs + 60);
           } catch {
             // ignore
@@ -699,6 +725,21 @@ class CasinoAudioManagerImpl {
   public stopAll() {
     this.stopAllLoops();
     this.stopMusic(220);
+  }
+
+  public dispose() {
+    this.stopAll();
+    if (this.ctx) {
+      const ctx = this.ctx;
+      this.ctx = null;
+      this.masterGain = null;
+      this.musicGain = null;
+      this.sfxGain = null;
+      this.notifGain = null;
+      this.compressor = null;
+      this.noiseBuffer = null;
+      ctx.close().catch(() => {});
+    }
   }
 
   // ==================== LOW-LEVEL SYNTHESIS HELPERS ====================
@@ -923,11 +964,16 @@ class CasinoAudioManagerImpl {
       case 'kenoPop':
         this.tone(bus, 660 * p, 58, 'sine', 0.11, 0, 920 * p);
         break;
-      case 'win':
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) =>
-          this.tone(bus, f, 165, 'triangle', 0.14, idx * 75)
+      case 'win': {
+        const big = (opts?.intensity ?? 0.5) >= 0.8;
+        const notes = big
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+          : [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((f, idx) =>
+          this.tone(bus, f * p, big ? 210 : 165, 'triangle', big ? 0.16 : 0.14, idx * (big ? 70 : 75))
         );
         break;
+      }
       case 'loss':
         this.tone(bus, 210, 180, 'sine', 0.12, 0, 95);
         break;

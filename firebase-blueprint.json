@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public non-PII profile record for a WinPari player linked to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 4 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "country", "currency", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Owner-only PII record split away from public profile fields.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "kycStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "kycStatus", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Synced player UI preferences, favourites, recently played casino games, and audio settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "lang": { "type": "string", "enum": ["EN", "SW"] },
+        "darkTheme": { "type": "boolean" },
+        "favoriteGameIds": { "type": "array", "description": "Up to 30 favourite casino game IDs" },
+        "recentGameIds": { "type": "array", "description": "Up to 20 recently played casino game IDs" },
+        "favoriteLeagueIds": { "type": "array", "description": "Up to 30 favourite league IDs" },
+        "masterSoundEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "lang", "darkTheme", "favoriteGameIds", "recentGameIds", "favoriteLeagueIds", "masterSoundEnabled", "updatedAt"]
+    },
+    "WalletSnapshot": {
+      "title": "WalletSnapshot",
+      "description": "Server-authoritative read-only wallet bucket mirror for the owning user. Clients can never write financial balances.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "depositBalance": { "type": "number" },
+        "withdrawalBalance": { "type": "number" },
+        "bonusBalance": { "type": "number" },
+        "winningsBalance": { "type": "number" },
+        "lockedBalance": { "type": "number" },
+        "totalAccountValue": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "currency", "depositBalance", "withdrawalBalance", "bonusBalance", "winningsBalance", "lockedBalance", "totalAccountValue", "updatedAt"]
+    },
+    "CashoutReceipt": {
+      "title": "CashoutReceipt",
+      "description": "Immutable server-authoritative cash-out receipt record.",
+      "type": "object",
+      "properties": {
+        "betId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "quoteId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "status": { "type": "string", "enum": ["confirmed", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["betId", "userId", "quoteId", "idempotencyKey", "amount", "currency", "status", "createdAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted RBAC document granting administrative privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "finance", "trader", "support"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "PromoBannerDoc": {
+      "title": "PromoBannerDoc",
+      "description": "Scheduled promotional banner managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "destinationUrl": { "type": "string", "maxLength": 500 },
+        "placement": { "type": "string", "enum": ["homepage", "sportsbook", "live", "casino", "promotions"] },
+        "displayOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "imageUrl", "placement", "displayOrder", "isActive", "updatedAt"]
+    },
+    "CasinoGameDoc": {
+      "title": "CasinoGameDoc",
+      "description": "Casino game catalog configuration controlled by verified admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["crash", "slots", "table", "arcade", "live"] },
+        "active": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "minBet": { "type": "number" },
+        "maxBet": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "active", "maintenanceMode", "minBet", "maxBet", "updatedAt"]
+    },
+    "AuditLogDoc": {
+      "title": "AuditLogDoc",
+      "description": "Append-only staff and financial audit log readable only by verified admins.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "detail": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "targetId", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-managed non-PII profile document."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "UserPrivateInfo" },
+      "description": "Split private PII document readable only by owner or verified admin."
+    },
+    "/users/{userId}/preferences/settings": {
+      "schema": { "$ref": "UserPreferences" },
+      "description": "Owner-only synced preferences, favourites, recently played games, and sound settings."
+    },
+    "/users/{userId}/wallet_snapshots/{snapshotId}": {
+      "schema": { "$ref": "WalletSnapshot" },
+      "description": "Read-only mirror of server-authoritative wallet buckets."
+    },
+    "/users/{userId}/cashout_receipts/{receiptId}": {
+      "schema": { "$ref": "CashoutReceipt" },
+      "description": "Immutable read-only mirror of server-authoritative cash-out receipts."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "AdminRole" },
+      "description": "Trusted staff role records readable by owner or verified admin and writable only by verified admin."
+    },
+    "/banners/{bannerId}": {
+      "schema": { "$ref": "PromoBannerDoc" },
+      "description": "Publicly readable active promo banners; mutations require verified admin."
+    },
+    "/casino_catalog/{gameId}": {
+      "schema": { "$ref": "CasinoGameDoc" },
+      "description": "Publicly readable casino catalog settings; mutations require verified admin."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "AuditLogDoc" },
+      "description": "Immutable audit logs readable only by verified admin; client writes denied."
+    }
+  }
+}
