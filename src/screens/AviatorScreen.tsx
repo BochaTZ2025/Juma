@@ -94,7 +94,10 @@ export const AviatorScreen: React.FC<CrashRoomScreenProps> = ({ gameKey = 'aviat
   const sw = lang === Lang.SW;
 
   const defaultLow = aviatorStatus.minStake < 100;
-  const [mode, setMode] = useState<'wallet' | 'arcade'>('wallet');
+  const [mode, setMode] = useState<'wallet' | 'arcade'>(() => (isJet ? 'arcade' : 'wallet'));
+  useEffect(() => {
+    setMode(isJet ? 'arcade' : 'wallet');
+  }, [isJet]);
   const [phase, setPhase] = useState<'ready' | 'flying' | 'cashed' | 'crashed'>('ready');
   const [mult, setMult] = useState(1.0);
   const [crashPoint, setCrashPoint] = useState(1.0);
@@ -1000,7 +1003,13 @@ export const AviatorScreen: React.FC<CrashRoomScreenProps> = ({ gameKey = 'aviat
           assetFileName={htmlAsset}
           backgroundHex={isJet ? '#070B19' : '#0b0e14'}
           soundEnabled={casinoSoundEnabled}
-          className="h-[68vh] min-h-[600px] w-full"
+          className={
+            isFullscreen
+              ? 'h-[calc(100vh-110px)] min-h-[600px] w-full'
+              : isJet
+                ? 'h-[80vh] min-h-[680px] w-full'
+                : 'h-[68vh] min-h-[600px] w-full'
+          }
         />
       ) : (
         <>
