@@ -63,8 +63,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 function loadEnvWithPlaceholderOverride() {
+  for (const file of ['.env.development.local', '.env']) {
+    loadEnvFile(path.resolve(__dirname, file));
+  }
+}
+
+function loadEnvFile(envPath: string) {
   try {
-    const envPath = path.resolve(__dirname, '.env');
     if (!fs.existsSync(envPath)) return;
     const raw = fs.readFileSync(envPath, 'utf8');
     for (const line of raw.split(/\r?\n/)) {
@@ -92,6 +97,12 @@ loadEnvWithPlaceholderOverride();
 function cleanEnvKey(name: string): string {
   const val = process.env[name]?.trim() || '';
   return val.endsWith('_PLACEHOLDER') ? '' : val;
+}
+
+// The SharpAPI key may be stored as CURL_AUTH_HEADER, possibly as a full "X-API-Key: ..." header line.
+function sharpApiKey(): string {
+  const raw = cleanEnvKey('SHARPAPI_API_KEY') || cleanEnvKey('CURL_AUTH_HEADER');
+  return raw.replace(/^(x-api-key\s*:|authorization\s*:)?\s*(bearer\s+)?/i, '').trim();
 }
 
 const PORT = Number(
@@ -153,8 +164,8 @@ const feedTelemetry: Record<FeedTelemetryRow['id'], FeedTelemetryRow> = {
   sharpapi: {
     id: 'sharpapi',
     name: 'SharpAPI Multi-Book Live & Prematch',
-    configured: Boolean(cleanEnvKey('SHARPAPI_API_KEY')),
-    status: cleanEnvKey('SHARPAPI_API_KEY') ? 'idle' : 'unconfigured',
+    configured: Boolean(sharpApiKey()),
+    status: sharpApiKey() ? 'idle' : 'unconfigured',
     httpStatus: null,
     lastFetchedAt: null,
     latencyMs: null,
@@ -1382,7 +1393,7 @@ async function fetchSharpApiQuery(
 }
 
 async function fetchSharpApiBundle(): Promise<SharpApiBundle> {
-  const apiKey = cleanEnvKey('SHARPAPI_API_KEY');
+  const apiKey = sharpApiKey();
   if (!apiKey) {
     updateFeedTelemetry('sharpapi', {
       configured: false,
@@ -1771,7 +1782,7 @@ async function fetchSportsbookBundle() {
       prematchEvents: [],
     })),
     fetchSharpApiBundle().catch(() => ({
-      configured: Boolean(cleanEnvKey('SHARPAPI_API_KEY')),
+      configured: Boolean(sharpApiKey()),
       odds: [],
     })),
     fetchMoviOddsPayloads().catch(() => ({ payloads: [], configured: false })),
@@ -2298,7 +2309,7 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
         (crashRoom?.getSnapshot().connectedPlayers ?? 0) + (jetxRoom?.getSnapshot().connectedPlayers ?? 0),
       feeds: {
         pinnodds: Boolean(cleanEnvKey('PINNODDS_API_KEY')),
-        sharpapi: Boolean(cleanEnvKey('SHARPAPI_API_KEY')),
+        sharpapi: Boolean(sharpApiKey()),
         moviodds: Boolean(cleanEnvKey('MOVIODDS_API_KEY')),
         fanline: Boolean(cleanEnvKey('FANLINEWIRE_API_KEY')),
         apifootball: Boolean(cleanEnvKey('API_FOOTBALL_KEY')),
@@ -2324,7 +2335,7 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
         ok: false,
         error: 'Live sports feed unavailable',
         pinnodds: { configured: Boolean(cleanEnvKey('PINNODDS_API_KEY')), liveEvents: [], prematchEvents: [] },
-        sharpapi: { configured: Boolean(cleanEnvKey('SHARPAPI_API_KEY')), odds: [] },
+        sharpapi: { configured: Boolean(sharpApiKey()), odds: [] },
         moviodds: [],
         fanline: [],
         apifootball: { configured: false, liveFixtures: [], todayFixtures: [], liveOdds: [], todayOdds: [] },
@@ -2392,7 +2403,7 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
 
   // SharpAPI proxy (https://docs.sharpapi.io/en/)
   app.get('/api/feeds/sharpapi', async (req, res) => {
-    const apiKey = cleanEnvKey('SHARPAPI_API_KEY');
+    const apiKey = sharpApiKey();
     if (!apiKey) {
       res.json({ configured: false, odds: [], source: 'sharpapi', error: 'SHARPAPI_API_KEY not configured' });
       return;
