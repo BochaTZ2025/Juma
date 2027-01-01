@@ -32,6 +32,7 @@ export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: s
   const [windowKey, setWindowKey] = useState(initialWindow);
   const [marketFilter, setMarketFilter] = useState('all');
   const [maxOdds, setMaxOdds] = useState<number | null>(null);
+  const [onlyWithOdds, setOnlyWithOdds] = useState(false);
   const [modalMatch, setModalMatch] = useState<MatchRow | null>(null);
 
   useEffect(() => {
@@ -49,10 +50,15 @@ export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: s
           matches.filter((m) => MatchFilterHelper.isUpcoming(m)),
           sport
         );
+    if (onlyWithOdds) {
+      base = base.filter((m) =>
+        m.markets.some((mk) => mk.odds.some((o) => o.status === 'open' && Number(o.price) > 1.01))
+      );
+    }
     base = MatchFilterHelper.upcomingWindow(base, windowKey);
     base = MatchFilterHelper.withMarketAndOdds(base, marketFilter, maxOdds);
     return MatchFilterHelper.sortByKickoff(base);
-  }, [matches, sport, windowKey, marketFilter, maxOdds, selectedLeagueFilter]);
+  }, [matches, sport, windowKey, marketFilter, maxOdds, onlyWithOdds, selectedLeagueFilter]);
 
   const liveModalMatch = useMemo(
     () => (modalMatch ? matches.find((m) => m.id === modalMatch.id) ?? modalMatch : null),
@@ -175,12 +181,26 @@ export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: s
             {o.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setOnlyWithOdds((v) => !v)}
+          className={`h-9 shrink-0 whitespace-nowrap rounded-lg px-3.5 text-xs font-bold transition ${
+            onlyWithOdds
+              ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+              : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
+          }`}
+        >
+          {sw ? 'Zenye Odds' : 'With Odds'}
+        </button>
       </div>
 
       {isLoadingFeed && list.length === 0 ? (
         <MatchSkeletonList count={6} />
       ) : list.length === 0 ? (
-        <EmptyFeedState title="No live matches available right now" />
+        <EmptyFeedState
+          title={sw ? 'Hakuna mechi zijazo zilizopatikana' : 'No upcoming matches found'}
+          subtitle={onlyWithOdds ? (sw ? 'Jaribu kuzima kichujio cha Zenye Odds.' : 'Try turning off the With Odds filter to see all scheduled fixtures.') : undefined}
+        />
       ) : (
         <LeagueGroupedMatchList
           matches={list}
@@ -188,7 +208,7 @@ export const UpcomingScreen: React.FC<{ initialSport?: string; initialWindow?: s
           preferredMarket={marketFilter}
           onToggleSelection={toggleSelection}
           onOpenMarkets={setModalMatch}
-          emptyText="No live matches available right now"
+          emptyText={sw ? 'Hakuna mechi zijazo zilizopatikana' : 'No upcoming matches found'}
         />
       )}
 
@@ -221,15 +241,21 @@ export const LiveScreen: React.FC = () => {
   const showDebugInspector = isSessionAdmin(session);
   const [sport, setSport] = useState('all');
   const [marketFilter, setMarketFilter] = useState('all');
+  const [onlyWithOdds, setOnlyWithOdds] = useState(false);
   const [modalMatch, setModalMatch] = useState<MatchRow | null>(null);
   const [debugOpen, setDebugOpen] = useState(false);
   const [expandedSampleId, setExpandedSampleId] = useState<string | null>(null);
 
   const liveList = useMemo(() => {
-    const base = matches.filter((m) => MatchFilterHelper.isLive(m));
+    let base = matches.filter((m) => MatchFilterHelper.isLive(m));
+    if (onlyWithOdds) {
+      base = base.filter((m) =>
+        m.markets.some((mk) => mk.odds.some((o) => o.status === 'open' && Number(o.price) > 1.01))
+      );
+    }
     const bySport = MatchFilterHelper.bySport(base, sport);
     return MatchFilterHelper.withMarketAndOdds(bySport, marketFilter, null);
-  }, [matches, sport, marketFilter]);
+  }, [matches, sport, marketFilter, onlyWithOdds]);
 
   const liveModalMatch = useMemo(
     () => (modalMatch ? matches.find((m) => m.id === modalMatch.id) ?? modalMatch : null),
@@ -288,6 +314,17 @@ export const LiveScreen: React.FC = () => {
             {mk.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setOnlyWithOdds((v) => !v)}
+          className={`h-9 shrink-0 whitespace-nowrap rounded-lg px-3.5 text-xs font-bold transition ${
+            onlyWithOdds
+              ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+              : 'border border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
+          }`}
+        >
+          {sw ? 'Zenye Odds' : 'With Odds'}
+        </button>
       </div>
 
       {isLoadingFeed && liveList.length === 0 ? (

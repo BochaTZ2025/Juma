@@ -226,12 +226,6 @@ textarea:focus-visible {
   animation: wpCardDeal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.wp-skeleton {
-  background: linear-gradient(90deg, rgba(20, 32, 25, 0.7) 25%, rgba(34, 54, 42, 0.9) 50%, rgba(20, 32, 25, 0.7) 75%);
-  background-size: 200% 100%;
-  animation: wpSkeletonPulse 1.4s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,3 +1,4 @@
+import { MatchFilterHelper } from './businessLogic';
 import {
   type BoostedAcca,
   type JackpotPool,
@@ -7,7 +8,7 @@ import {
 
 export function buildBoostedAccas(matches: MatchRow[]): BoostedAcca[] {
   const scheduledFootball = matches
-    .filter((m) => m.league.sport.slug === 'football' && m.status === 'scheduled')
+    .filter((m) => m.league.sport.slug === 'football' && MatchFilterHelper.isUpcoming(m))
     .slice(0, 12);
 
   if (scheduledFootball.length < 3) return [];

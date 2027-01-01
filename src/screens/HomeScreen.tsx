@@ -75,6 +75,7 @@ export const HomeScreen: React.FC = () => {
   const [marketFilter, setMarketFilter] = useState('all');
   const [maxOdds, setMaxOdds] = useState<number | null>(null);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [onlyWithOdds, setOnlyWithOdds] = useState(false);
   const [modalMatch, setModalMatch] = useState<MatchRow | null>(null);
 
   const slides =
@@ -146,6 +147,11 @@ export const HomeScreen: React.FC = () => {
           favoriteLeagueIds.includes(m.league.id)
       );
     }
+    if (onlyWithOdds) {
+      base = base.filter((m) =>
+        m.markets.some((mk) => mk.odds.some((o) => o.status === 'open' && Number(o.price) > 1.01))
+      );
+    }
     const byLeague =
       leagueChipId === 'all' ? base : base.filter((m) => m.league.id === leagueChipId);
     const byMarket = MatchFilterHelper.withMarketAndOdds(byLeague, marketFilter, maxOdds);
@@ -158,6 +164,7 @@ export const HomeScreen: React.FC = () => {
     marketFilter,
     maxOdds,
     onlyFavorites,
+    onlyWithOdds,
     favoriteTeamNames,
     favoriteLeagueIds,
   ]);
@@ -530,6 +537,18 @@ export const HomeScreen: React.FC = () => {
                   {o.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setOnlyWithOdds((v) => !v)}
+                className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-3 font-semibold whitespace-nowrap transition ${
+                  onlyWithOdds
+                    ? 'bg-[var(--wp-primary)] text-[var(--wp-primary-fg)]'
+                    : 'bg-[var(--wp-surface-variant)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]'
+                }`}
+                title="Show only matches with open betting odds"
+              >
+                {sw ? 'Zenye Odds' : 'With Odds'}
+              </button>
               <button
                 type="button"
                 onClick={() => setQuickBetEnabled(!quickBetEnabled)}

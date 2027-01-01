@@ -760,7 +760,7 @@ export const BetSlipScreen: React.FC = () => {
                           <div className="text-[9px] font-bold uppercase tracking-wider text-[#22C55E]">
                             {sportSlug === 'basketball' ? (sw ? 'Pointi' : 'Pts') : sw ? 'Matokeo' : 'Score'}
                           </div>
-                          <div className="text-sm font-black text-white">
+                          <div className="text-sm font-black text-[var(--wp-text)]">
                             {liveMatch.homeScore} - {liveMatch.awayScore}
                           </div>
                         </div>

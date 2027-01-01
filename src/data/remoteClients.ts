@@ -1303,6 +1303,7 @@ export function parseFanlinePayload(payload: unknown): MatchRow[] {
 
     if (!mk) {
       const parsedOdds: Odd[] = [];
+      let lineHint: number | null = null;
       for (let idx = 0; idx < Math.min(prices.length, 3); idx++) {
         const p = prices[idx];
         const price = extractDecimalPrice(p);
@@ -1313,10 +1314,28 @@ export function parseFanlinePayload(payload: unknown): MatchRow[] {
             : marketCode === 'TOTAL'
               ? ['Over', 'Under']
               : ['1', '2'];
-        const label =
+        const rawLabel =
           String(p.selection_id || '') === '58805'
             ? 'X'
-            : String(p.label || p.name || defaultLabels[idx] || `${idx + 1}`);
+            : String(p.label || p.name || defaultLabels[idx] || `${idx + 1}`).trim();
+        const rawHandicap = p.handicap ?? p.line ?? p.points;
+        const handicapNum =
+          rawHandicap != null && String(rawHandicap).trim() !== ''
+            ? Number(rawHandicap)
+            : Number.NaN;
+        let label = rawLabel;
+        if (Number.isFinite(handicapNum)) {
+          if (lineHint == null) lineHint = Math.abs(handicapNum);
+          if (marketCode === 'TOTAL' && !/\d/.test(rawLabel)) {
+            label = `${rawLabel} ${handicapNum}`;
+          } else if (
+            (marketCode === 'HANDICAP' || /spread|handicap|hdp/i.test(marketName)) &&
+            !/\([+-]?\d+(?:\.\d+)?\)/.test(rawLabel)
+          ) {
+            const signed = handicapNum > 0 ? `+${handicapNum}` : `${handicapNum}`;
+            label = `${rawLabel} (${signed})`;
+          }
+        }
         parsedOdds.push({
           id: `${slugId}-${marketCode.toLowerCase()}-${idx}-${String(p.selection_id || idx)}`,
           label,
@@ -1325,10 +1344,14 @@ export function parseFanlinePayload(payload: unknown): MatchRow[] {
         });
       }
       if (parsedOdds.length < 2) continue;
+      const resolvedMarketName =
+        marketCode === 'TOTAL' && lineHint != null && !/\d/.test(marketName)
+          ? `Over/Under ${lineHint}`
+          : marketName;
       mk = {
-        id: `${slugId}-${marketName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        id: `${slugId}-${resolvedMarketName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
         code: marketCode,
-        name: marketName,
+        name: resolvedMarketName,
         odds: parsedOdds,
       };
     }
@@ -2660,7 +2683,7 @@ export function parseSharpApiBundle(bundle: SharpApiBundlePayload | null | undef
         const side = selType === 'home' ? '1' : selType === 'away' ? '2' : '';
         if (!side) continue;
         const key = `SPREAD_${Math.abs(lineNum)}`;
-        const grp = grouped.get(key) || { code: 'HDP', name: `Handicap ${lineNum > 0 ? `+${lineNum}` : lineNum}`, odds: [] };
+        const grp = grouped.get(key) || { code: 'HANDICAP', name: `Handicap ${lineNum > 0 ? `+${lineNum}` : lineNum}`, odds: [] };
         grp.odds.push({
           id: `${matchId}-hdp-${side}-${lineNum}`,
           label: `${side} (${lineNum > 0 ? `+${lineNum}` : lineNum})`,
@@ -2703,7 +2726,7 @@ export function parseSharpApiBundle(bundle: SharpApiBundlePayload | null | undef
     out.push({
       id: matchId,
       kickoff,
-      status: isLive ? 'live' : 'upcoming',
+      status: isLive ? 'live' : 'scheduled',
       homeScore: 0,
       awayScore: 0,
       liveMinute: null,

@@ -2719,5 +2719,290 @@ export function getSportDisplay(slugOrName?: string | null): {
   return { id: normalized, label, shortLabel: label, icon: '🏅' };
 }
 
+const TEAM_NOISE_RE = /\b(?:fc|cf|sc|ac|as|bc|fk|sk|bk|afc|cfc|ssc|rcd|cd|ud|sd|ca|club|clube|sporting\s+clube)\b/g;
 
+export function normalizeTeamForMatch(raw?: string | null): string {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\butd\b/g, 'united')
+    .replace(/\bst\b/g, 'saint')
+    .replace(TEAM_NOISE_RE, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
 
+export function splitMatchLabel(matchLabel?: string | null): { home: string; away: string } | null {
+  const s = String(matchLabel || '').trim();
+  if (!s) return null;
+  const parts = s.split(/\s+(?:vs\.?|v\.?|@)\s+|\s+[–—-]\s+/i).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  return { home: parts[0], away: parts.slice(1).join(' ') };
+}
+
+export function buildTeamMatchKey(home?: string | null, away?: string | null): string {
+  const h = normalizeTeamForMatch(home);
+  const a = normalizeTeamForMatch(away);
+  if (!h || !a) return '';
+  return `${h}|${a}`;
+}
+
+export function teamMatchKeyFromLabel(matchLabel?: string | null): string {
+  const split = splitMatchLabel(matchLabel);
+  return split ? buildTeamMatchKey(split.home, split.away) : '';
+}
+
+export function matchesSameFixture(
+  leg: { matchId: string; matchLabel?: string | null },
+  matchId: string,
+  matchLabel?: string | null
+): boolean {
+  if (leg.matchId === matchId) return true;
+  const legKey = teamMatchKeyFromLabel(leg.matchLabel);
+  const targetKey = teamMatchKeyFromLabel(matchLabel);
+  return Boolean(legKey && targetKey && legKey === targetKey);
+}
+
+function resolveTeamSide(labelClean: string, matchLabel?: string | null): '1' | '2' | null {
+  const split = splitMatchLabel(matchLabel);
+  if (!split) return null;
+  const l = normalizeTeamForMatch(labelClean);
+  const h = normalizeTeamForMatch(split.home);
+  const a = normalizeTeamForMatch(split.away);
+  if (!l || !h || !a) return null;
+  if (l === h) return '1';
+  if (l === a) return '2';
+  const matchesHome = l.length >= 4 && h.length >= 4 && (h.includes(l) || l.includes(h));
+  const matchesAway = l.length >= 4 && a.length >= 4 && (a.includes(l) || l.includes(a));
+  if (matchesHome && !matchesAway) return '1';
+  if (matchesAway && !matchesHome) return '2';
+  return null;
+}
+
+export interface EvaluateLegOptions {
+  matchLabel?: string | null;
+  htHomeScore?: number | null;
+  htAwayScore?: number | null;
+}
+
+export type EvaluatedLegResult = 'won' | 'lost' | 'void' | 'pending';
+
+/**
+ * Pure, authoritative settlement evaluator shared by both server and client engines.
+ * Returns 'pending' for unrecognized or unsupported markets (such as 1H without HT scores)
+ * instead of silently settling them as a home win.
+ */
+export function evaluateMatchLeg(
+  marketName: string,
+  selectionLabel: string,
+  fullHomeScore: number,
+  fullAwayScore: number,
+  opts: EvaluateLegOptions = {}
+): EvaluatedLegResult {
+  const mk = String(marketName || '').trim().toLowerCase();
+  const l = String(selectionLabel || '').trim().toLowerCase();
+  if (!l) return 'pending';
+
+  // Corners / cards / player props / unknown markets must NOT settle against goal/point scores
+  if (
+    mk.includes('corner') ||
+    mk.includes('card') ||
+    mk.includes('booking') ||
+    mk.includes('player') ||
+    mk.includes('scorer') ||
+    mk.includes('shot') ||
+    mk.includes('foul') ||
+    mk.includes('ht/ft') ||
+    mk.includes('half time/full time')
+  ) {
+    return 'pending';
+  }
+
+  // First-half / HT markets require explicit HT scores
+  const isFirstHalf =
+    /\b(1h|1st\s*half|first\s*half|half\s*time)\b/.test(mk) ||
+    /^1h\b/.test(l) ||
+    /^ht\b/.test(l);
+  let hs = fullHomeScore;
+  let as = fullAwayScore;
+  if (isFirstHalf) {
+    if (
+      opts.htHomeScore == null ||
+      opts.htAwayScore == null ||
+      !Number.isFinite(opts.htHomeScore) ||
+      !Number.isFinite(opts.htAwayScore)
+    ) {
+      return 'pending';
+    }
+    hs = opts.htHomeScore;
+    as = opts.htAwayScore;
+  }
+
+  const labelNoPrefix = isFirstHalf ? l.replace(/^(?:1h|ht)\s+/, '').trim() : l;
+  const total = hs + as;
+  const bttsYes = hs > 0 && as > 0;
+  const bttsNo = hs === 0 || as === 0;
+
+  // Combo Result + BTTS (e.g. "1 & GG", "2 & NG", "X & GG", "1 & GG (Yes)")
+  const comboMatch = labelNoPrefix.match(/^([12x]|home|away|draw)\s*(?:&|and|\/|\+)\s*(gg|ng|btts\s*yes|btts\s*no|yes|no)(?:\s*\((yes|no)\))?$/i);
+  if (comboMatch) {
+    const sideTok = comboMatch[1];
+    const bttsTok = comboMatch[2];
+    const resOk =
+      sideTok === '1' || sideTok === 'home'
+        ? hs > as
+        : sideTok === '2' || sideTok === 'away'
+          ? as > hs
+          : hs === as;
+    const wantYes = bttsTok.startsWith('gg') || bttsTok.includes('yes');
+    const bttsOk = wantYes ? bttsYes : bttsNo;
+    return resOk && bttsOk ? 'won' : 'lost';
+  }
+
+  // Draw No Bet (refund/void on draw)
+  if (
+    labelNoPrefix === 'dnb 1' ||
+    ((mk.includes('draw no bet') || mk === 'dnb') && (labelNoPrefix === '1' || labelNoPrefix === 'home'))
+  ) {
+    return hs > as ? 'won' : hs === as ? 'void' : 'lost';
+  }
+  if (
+    labelNoPrefix === 'dnb 2' ||
+    ((mk.includes('draw no bet') || mk === 'dnb') && (labelNoPrefix === '2' || labelNoPrefix === 'away'))
+  ) {
+    return as > hs ? 'won' : hs === as ? 'void' : 'lost';
+  }
+
+  // Standard 1X2 / Moneyline / Double Chance
+  if (labelNoPrefix === '1' || labelNoPrefix === 'home') {
+    return hs > as ? 'won' : 'lost';
+  }
+  if (labelNoPrefix === 'x' || labelNoPrefix === 'draw' || labelNoPrefix === 'tie') {
+    return hs === as ? 'won' : 'lost';
+  }
+  if (labelNoPrefix === '2' || labelNoPrefix === 'away') {
+    return as > hs ? 'won' : 'lost';
+  }
+  if (labelNoPrefix === '1x') return hs >= as ? 'won' : 'lost';
+  if (labelNoPrefix === 'x2') return as >= hs ? 'won' : 'lost';
+  if (labelNoPrefix === '12') return hs !== as ? 'won' : 'lost';
+
+  // Both Teams To Score (strict match — never substring "ng"/"no" which hits team names!)
+  const isBttsMarket = mk.includes('both teams') || mk.includes('btts') || mk.includes('gg/ng') || mk.includes('gg / ng');
+  if (
+    labelNoPrefix === 'gg' ||
+    labelNoPrefix === 'gg (yes)' ||
+    labelNoPrefix === 'btts yes' ||
+    (isBttsMarket && labelNoPrefix === 'yes')
+  ) {
+    return bttsYes ? 'won' : 'lost';
+  }
+  if (
+    labelNoPrefix === 'ng' ||
+    labelNoPrefix === 'ng (no)' ||
+    labelNoPrefix === 'btts no' ||
+    (isBttsMarket && labelNoPrefix === 'no')
+  ) {
+    return bttsNo ? 'won' : 'lost';
+  }
+
+  // Over / Under totals — check inline line in label first, then fall back to marketName line
+  const ouLabelMatch = labelNoPrefix.match(/\b(over|under)\s+(\d+(?:\.\d+)?)\b/);
+  if (ouLabelMatch) {
+    const dir = ouLabelMatch[1];
+    const line = Number.parseFloat(ouLabelMatch[2]);
+    if (Number.isFinite(line)) {
+      if (total === line) return 'void';
+      return dir === 'over' ? (total > line ? 'won' : 'lost') : total < line ? 'won' : 'lost';
+    }
+  }
+  if (labelNoPrefix === 'over' || labelNoPrefix === 'under') {
+    const mkLineMatch = mk.match(/(\d+(?:\.\d+)?)/);
+    if (mkLineMatch) {
+      const line = Number.parseFloat(mkLineMatch[1]);
+      if (Number.isFinite(line)) {
+        if (total === line) return 'void';
+        return labelNoPrefix === 'over' ? (total > line ? 'won' : 'lost') : total < line ? 'won' : 'lost';
+      }
+    }
+    return 'pending';
+  }
+
+  // Odd / Even total goals/points
+  if (labelNoPrefix === 'odd') return total % 2 === 1 ? 'won' : 'lost';
+  if (labelNoPrefix === 'even') return total % 2 === 0 ? 'won' : 'lost';
+
+  // Correct Score (e.g. "2-1", "1:0")
+  const csMatch = labelNoPrefix.match(/^(\d+)\s*[-:]\s*(\d+)$/);
+  if (csMatch && (mk.includes('correct score') || mk === 'cs')) {
+    return Number(csMatch[1]) === hs && Number(csMatch[2]) === as ? 'won' : 'lost';
+  }
+
+  // Handicap / Point Spread (e.g. "1 (-23.5)", "2 (+1.5)", "Mogi das Cruzes (-23.5)")
+  const hcParenMatch = labelNoPrefix.match(/^(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)$/);
+  if (hcParenMatch) {
+    const sideRaw = hcParenMatch[1].trim();
+    const adj = Number.parseFloat(hcParenMatch[2]);
+    if (Number.isFinite(adj)) {
+      let side: '1' | '2' | null = null;
+      if (sideRaw === '1' || sideRaw === 'home') side = '1';
+      else if (sideRaw === '2' || sideRaw === 'away') side = '2';
+      else side = resolveTeamSide(sideRaw, opts.matchLabel);
+      if (side) {
+        const diff = side === '1' ? hs + adj - as : as + adj - hs;
+        if (diff === 0) return 'void';
+        return diff > 0 ? 'won' : 'lost';
+      }
+    }
+    return 'pending';
+  }
+
+  // Handicap where marketName carries the line (e.g. marketName="Handicap -1.5", label="1")
+  const hcMarketMatch = mk.match(/(?:handicap|spread|hdp)\s*([+-]?\d+(?:\.\d+)?)/);
+  if (hcMarketMatch) {
+    const adj = Number.parseFloat(hcMarketMatch[1]);
+    if (Number.isFinite(adj)) {
+      const side =
+        labelNoPrefix === '1' || labelNoPrefix === 'home'
+          ? '1'
+          : labelNoPrefix === '2' || labelNoPrefix === 'away'
+            ? '2'
+            : resolveTeamSide(labelNoPrefix, opts.matchLabel);
+      if (side) {
+        const diff = side === '1' ? hs + adj - as : as + adj - hs;
+        if (diff === 0) return 'void';
+        return diff > 0 ? 'won' : 'lost';
+      }
+    }
+  }
+
+  // Team-name Moneyline / 1X2 selection (e.g. FanLine / SharpAPI sending team name as label)
+  if (
+    mk.includes('moneyline') ||
+    mk.includes('1x2') ||
+    mk.includes('winner') ||
+    mk.includes('match result') ||
+    mk.includes('full time') ||
+    mk.includes('h2h') ||
+    mk === 'ml'
+  ) {
+    const side = resolveTeamSide(labelNoPrefix, opts.matchLabel);
+    if (side === '1') return hs > as ? 'won' : 'lost';
+    if (side === '2') return as > hs ? 'won' : 'lost';
+  }
+
+  // Fallback team-name check only for clean non-numeric labels
+  if (!/\d/.test(labelNoPrefix)) {
+    const side = resolveTeamSide(labelNoPrefix, opts.matchLabel);
+    if (side === '1') return hs > as ? 'won' : 'lost';
+    if (side === '2') return as > hs ? 'won' : 'lost';
+  }
+
+  return 'pending';
+}
+
+export function isConfirmedScoreProviderId(matchId?: string | null): boolean {
+  const id = String(matchId || '');
+  return id.startsWith('espn-') || id.startsWith('ss-') || id.startsWith('apif-') || id.startsWith('sap-');
+}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUp, Download, Mail, MessageCircle, Phone, ShieldCheck, Smartphone } from 'lucide-react';
+import { ArrowUp, Download, Mail, MessageCircle, Phone, ShieldCheck } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { CountryHelper } from '../domain/businessLogic';
 import { Lang } from '../domain/types';

@@ -12,8 +12,11 @@ import {
   SystemBetCalculator,
   TicketCodeHelper,
   TwoUpHelper,
+  evaluateMatchLeg,
   getCountryByCode,
   getCountryByCurrency,
+  isConfirmedScoreProviderId,
+  matchesSameFixture,
 } from '../domain/businessLogic';
 import { CasinoGameLogic } from '../domain/casinoGameLogic';
 import { DAILY_SPIN_SEGMENTS } from '../domain/jackpotAndPromos';
@@ -458,6 +461,7 @@ class LocalBackendEngineImpl {
 
     for (const m of incoming) {
       if (!m || !m.id || isLegacyMockMatchId(m.id)) continue;
+      let synthesizedFinished = false;
       if (m.status === 'scheduled') {
         const ko = Date.parse(m.kickoff);
         const staleLimit = m.league?.sport?.slug === 'cricket' ? 720 * 60_000 : 180 * 60_000;
@@ -466,9 +470,10 @@ class LocalBackendEngineImpl {
           m.livePeriod = m.livePeriod || 'FT';
           m.liveMinute = null;
           m.liveClock = null;
+          synthesizedFinished = true;
         }
       }
-      if (m.status === 'finished') {
+      if (m.status === 'finished' && !synthesizedFinished && isConfirmedScoreProviderId(m.id)) {
         if (this.settleBetsForMatch(m)) {
           dbTouched = true;
         }
@@ -1941,9 +1946,7 @@ class LocalBackendEngineImpl {
         m.livePeriod = 'FT';
         m.liveMinute = null;
         m.liveClock = null;
-        if (this.settleBetsForMatch(m)) {
-          changed = true;
-        }
+        // Do NOT auto-settle bets purely on elapsed time without a provider-confirmed FT score
         changed = true;
       }
     }
@@ -2002,13 +2005,23 @@ class LocalBackendEngineImpl {
     let anySettled = false;
     const u = this.activeUser();
     if (!u) return false;
+    const matchLabel = `${match.home.name} vs ${match.away.name}`;
     for (const bet of u.bets) {
       if (bet.status !== 'pending') continue;
       let touched = false;
       for (const leg of bet.legs) {
-        if (leg.matchId === match.id && leg.result === 'pending') {
-          touched = true;
-          leg.result = this.evaluateLegResult(leg.marketName, leg.selectionLabel, match) ? 'won' : 'lost';
+        if (leg.result === 'pending' && matchesSameFixture(leg, match.id, matchLabel)) {
+          const outcome = evaluateMatchLeg(
+            leg.marketName,
+            leg.selectionLabel,
+            match.homeScore,
+            match.awayScore,
+            { matchLabel: leg.matchLabel || matchLabel }
+          );
+          if (outcome !== 'pending') {
+            leg.result = outcome;
+            touched = true;
+          }
         }
       }
       if (touched) {
@@ -2019,34 +2032,12 @@ class LocalBackendEngineImpl {
     return anySettled;
   }
 
-  private evaluateLegResult(marketName: string, label: string, m: MatchRow): boolean {
-    const hs = m.homeScore;
-    const as = m.awayScore;
-    const total = hs + as;
-    const l = label.trim().toLowerCase();
-    if (l === '1') return hs > as;
-    if (l === 'x') return hs === as;
-    if (l === '2') return as > hs;
-    if (l === '1x') return hs >= as;
-    if (l === 'x2') return as >= hs;
-    if (l === '12') return hs !== as;
-    if (l === 'dnb 1') return hs >= as;
-    if (l === 'dnb 2') return as >= hs;
-    if (l.includes('over 2.5')) return total >= 3;
-    if (l.includes('under 2.5')) return total <= 2;
-    if (l.includes('over 1.5')) return total >= 2;
-    if (l.includes('under 1.5')) return total <= 1;
-    if (l.includes('gg') || l.includes('yes')) return hs > 0 && as > 0;
-    if (l.includes('ng') || l.includes('no')) return hs === 0 || as === 0;
-    if (marketName.toLowerCase().includes('total')) return total >= 2;
-    return hs >= as;
-  }
-
   private finalizeBetIfComplete(u: StoredUserRecord, bet: BetRow) {
-    if (bet.legs.some((l) => l.result === 'lost')) {
+    const hasLost = bet.legs.some((l) => l.result === 'lost');
+    const allResolved = bet.legs.every((l) => l.result !== 'pending');
+    if (hasLost && allResolved) {
       // If all legs have finished and Cut-1 insurance qualifies, award 100% Free Bet refund (#29)
-      const allResolved = bet.legs.every((l) => l.result !== 'pending');
-      if (allResolved && !bet.cut1Refunded && Cut1Helper.shouldTriggerRefund(bet.legs)) {
+      if (!bet.cut1Refunded && Cut1Helper.shouldTriggerRefund(bet.legs)) {
         bet.cut1Refunded = true;
         u.vouchers.unshift({
           id: uid('fb-c1'),
@@ -2072,19 +2063,43 @@ class LocalBackendEngineImpl {
       bet.settledAt = new Date().toISOString();
       return;
     }
-    if (bet.legs.every((l) => l.result === 'won' || l.result === 'void')) {
+    if (allResolved && bet.legs.every((l) => l.result === 'won' || l.result === 'void')) {
+      const activeLegs = bet.legs.filter((l) => l.result === 'won');
+      let payoutAmt = 0;
+      if (activeLegs.length === 0) {
+        // All legs voided -> refund original cash stake
+        payoutAmt = bet.freeBetAmount > 0 ? 0 : bet.stake;
+      } else if (activeLegs.length === bet.legs.length) {
+        payoutAmt = bet.finalPayout;
+      } else {
+        const adjOdds = activeLegs.reduce((prod, l) => prod * l.price, 1);
+        const factor = bet.totalOdds > 0 ? adjOdds / bet.totalOdds : 1;
+        payoutAmt = round2(bet.finalPayout * factor);
+      }
       bet.status = 'won';
-      bet.payout = bet.finalPayout;
+      bet.payout = payoutAmt;
       bet.settledAt = new Date().toISOString();
-      const before = u.wallet.balance;
-      u.wallet.balance = round2(before + bet.payout);
-      this.addStatement(u, 'bet_win', bet.payout, before, u.wallet.balance, bet.betCode, `Won #${bet.betCode}`);
-      this.addNotification(
-        u,
-        `WON #${bet.betCode}!`,
-        `Congratulations! You won ${u.currency} ${bet.payout.toLocaleString()}.`,
-        'win'
-      );
+      if (payoutAmt > 0) {
+        const before = u.wallet.balance;
+        u.wallet.balance = round2(before + payoutAmt);
+        this.addStatement(
+          u,
+          activeLegs.length === 0 ? 'casino_refund' : 'bet_win',
+          payoutAmt,
+          before,
+          u.wallet.balance,
+          bet.betCode,
+          activeLegs.length === 0 ? `Void Refund #${bet.betCode}` : `Won #${bet.betCode}`
+        );
+        this.addNotification(
+          u,
+          activeLegs.length === 0 ? `Ticket #${bet.betCode} Refunded` : `WON #${bet.betCode}!`,
+          activeLegs.length === 0
+            ? `All selections voided. ${u.currency} ${payoutAmt.toLocaleString()} refunded.`
+            : `Congratulations! You won ${u.currency} ${payoutAmt.toLocaleString()}.`,
+          'win'
+        );
+      }
     }
   }
 

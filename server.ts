@@ -20,8 +20,11 @@ import {
   SystemBetCalculator,
   TicketCodeHelper,
   TwoUpHelper,
+  evaluateMatchLeg,
   getCountryByCode,
   getCountryByCurrency,
+  matchesSameFixture,
+  teamMatchKeyFromLabel,
 } from './src/domain/businessLogic.ts';
 import { DEFAULT_COUNTRY_LIMITS } from './src/data/seeder.ts';
 import {
@@ -1357,10 +1360,21 @@ async function fetchSharpApiQuery(
       parsed = null;
     }
     if (!res.ok) {
-      const msg =
-        parsed && typeof parsed === 'object' && 'error' in parsed
-          ? String((parsed as { error?: unknown }).error || `HTTP ${res.status}`)
-          : `HTTP ${res.status}`;
+      let msg = `HTTP ${res.status}`;
+      if (parsed && typeof parsed === 'object') {
+        const p = parsed as { error?: unknown; message?: unknown };
+        if (typeof p.error === 'string' && p.error.trim()) {
+          msg = p.error.trim();
+        } else if (p.error && typeof p.error === 'object') {
+          const nested = p.error as { message?: unknown; code?: unknown; detail?: unknown };
+          const parts = [nested.code, nested.message || nested.detail]
+            .filter((v) => typeof v === 'string' && v.trim())
+            .map((v) => String(v).trim());
+          msg = parts.length > 0 ? parts.join(': ') : JSON.stringify(p.error);
+        } else if (typeof p.message === 'string' && p.message.trim()) {
+          msg = p.message.trim();
+        }
+      }
       return { status: res.status, data: [], error: msg };
     }
     const items =
@@ -1403,26 +1417,32 @@ async function fetchSharpApiBundle(): Promise<SharpApiBundle> {
   }
 
   const t0 = Date.now();
+  // Sequential, consolidated queries avoid bursting SharpAPI's per-second rate limit (HTTP 429)
   const queries = [
     '/odds?is_live=true&limit=100',
-    '/odds?league=nba&market=moneyline&limit=40',
     '/odds?sport=soccer&market=moneyline&limit=120',
-    '/odds?sport=basketball&market=moneyline&limit=60',
+    '/odds?sport=basketball&market=moneyline&limit=80',
     '/odds?sport=tennis&market=moneyline&limit=60',
-    '/odds?sport=football&market=moneyline&limit=40',
     '/odds?sport=hockey&market=moneyline&limit=40',
   ];
 
-  const results = await Promise.all(queries.map((q) => fetchSharpApiQuery(apiKey, q)));
   const seen = new Set<string>();
   const odds: unknown[] = [];
   let hitRateLimit = false;
   let lastHttpStatus: number | null = null;
   let lastErr: string | null = null;
 
-  for (const r of results) {
+  for (let i = 0; i < queries.length; i++) {
+    if (i > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    const r = await fetchSharpApiQuery(apiKey, queries[i]);
     if (r.status > 0) lastHttpStatus = r.status;
-    if (r.status === 429) hitRateLimit = true;
+    if (r.status === 429) {
+      hitRateLimit = true;
+      if (r.error && !lastErr) lastErr = r.error;
+      break;
+    }
     if (r.error && !lastErr) lastErr = r.error;
     for (const item of r.data) {
       if (!item || typeof item !== 'object') continue;
@@ -1438,12 +1458,12 @@ async function fetchSharpApiBundle(): Promise<SharpApiBundle> {
   }
 
   if (hitRateLimit) {
-    setCached('sharpapi_429_cooldown', Date.now() + 60_000, 60_000);
+    setCached('sharpapi_429_cooldown', Date.now() + 90_000, 90_000);
   }
 
   if (odds.length > 0) {
     const bundle: SharpApiBundle = { configured: true, odds };
-    setCached('sharpapi_bundle', bundle, 60_000);
+    setCached('sharpapi_bundle', bundle, 120_000);
     setCached('sharpapi_bundle_stale', bundle, 3_600_000);
     updateFeedTelemetry('sharpapi', {
       configured: true,
@@ -1974,79 +1994,22 @@ function evaluateServerMatchLeg(
   marketName: string,
   label: string,
   hs: number,
-  as: number
-): 'won' | 'lost' | 'void' {
-  const total = hs + as;
-  const l = label.trim().toLowerCase();
-  const mk = marketName.trim().toLowerCase();
-
-  // Standard 1X2 & Double Chance
-  if (l === '1' || l === 'home') return hs > as ? 'won' : 'lost';
-  if (l === 'x' || l === 'draw') return hs === as ? 'won' : 'lost';
-  if (l === '2' || l === 'away') return as > hs ? 'won' : 'lost';
-  if (l === '1x') return hs >= as ? 'won' : 'lost';
-  if (l === 'x2') return as >= hs ? 'won' : 'lost';
-  if (l === '12') return hs !== as ? 'won' : 'lost';
-
-  // Draw No Bet (refund/void on draw)
-  if (l === 'dnb 1' || (mk.includes('draw no bet') && (l === '1' || l === 'home'))) {
-    return hs > as ? 'won' : hs === as ? 'void' : 'lost';
-  }
-  if (l === 'dnb 2' || (mk.includes('draw no bet') && (l === '2' || l === 'away'))) {
-    return as > hs ? 'won' : hs === as ? 'void' : 'lost';
-  }
-
-  // Any Over / Under line (e.g. Over 0.5, Under 2.5, Over 3.5)
-  const ouMatch = l.match(/\b(over|under)\s+(\d+(?:\.\d+)?)\b/);
-  if (ouMatch) {
-    const dir = ouMatch[1];
-    const line = Number.parseFloat(ouMatch[2]);
-    if (Number.isFinite(line)) {
-      if (total === line) return 'void';
-      return dir === 'over' ? (total > line ? 'won' : 'lost') : total < line ? 'won' : 'lost';
-    }
-  }
-
-  // Both Teams To Score (GG / NG)
-  if (l === 'gg' || l === 'btts yes' || (mk.includes('both teams') && l === 'yes')) {
-    return hs > 0 && as > 0 ? 'won' : 'lost';
-  }
-  if (l === 'ng' || l === 'btts no' || (mk.includes('both teams') && l === 'no')) {
-    return hs === 0 || as === 0 ? 'won' : 'lost';
-  }
-
-  // Odd / Even total goals
-  if (l === 'odd') return total % 2 === 1 ? 'won' : 'lost';
-  if (l === 'even') return total % 2 === 0 ? 'won' : 'lost';
-
-  // Correct Score (e.g. "2-1", "1:0")
-  const csMatch = l.match(/^(\d+)\s*[-:]\s*(\d+)$/);
-  if (csMatch && (mk.includes('correct score') || mk === 'cs')) {
-    return Number(csMatch[1]) === hs && Number(csMatch[2]) === as ? 'won' : 'lost';
-  }
-
-  // Handicap (e.g. "1 (-1.5)" or "2 (+0.5)")
-  const hcMatch = l.match(/^([12])\s*\(([+-]?\d+(?:\.\d+)?)\)$/);
-  if (hcMatch) {
-    const side = hcMatch[1];
-    const adj = Number.parseFloat(hcMatch[2]);
-    if (Number.isFinite(adj)) {
-      const diff = side === '1' ? hs + adj - as : as + adj - hs;
-      if (diff === 0) return 'void';
-      return diff > 0 ? 'won' : 'lost';
-    }
-  }
-
-  if (mk.includes('total')) return total >= 2 ? 'won' : 'lost';
-  return hs > as ? 'won' : 'lost';
+  as: number,
+  matchLabel?: string
+): 'won' | 'lost' | 'void' | 'pending' {
+  return evaluateMatchLeg(marketName, label, hs, as, { matchLabel });
 }
 
-function hasPendingLegForMatch(st: ServerPersistState, matchId: string): boolean {
+function hasPendingLegForMatch(
+  st: ServerPersistState,
+  matchId: string,
+  matchLabel?: string
+): boolean {
   for (const snap of Object.values(st.userSnapshots)) {
     const bets = Array.isArray(snap.bets) ? (snap.bets as BetRow[]) : [];
     for (const bet of bets) {
       if (bet.status !== 'pending') continue;
-      if ((bet.legs || []).some((l) => l.matchId === matchId && l.result === 'pending')) {
+      if ((bet.legs || []).some((l) => l.result === 'pending' && matchesSameFixture(l, matchId, matchLabel))) {
         return true;
       }
     }
@@ -2074,9 +2037,14 @@ function settleMatchAcrossUsers(
       if (bet.status !== 'pending') continue;
       let betTouched = false;
       for (const leg of bet.legs || []) {
-        if (leg.matchId === matchId && leg.result === 'pending') {
-          leg.result = voidMatch ? 'void' : evaluateServerMatchLeg(leg.marketName, leg.selectionLabel, hs, as);
-          betTouched = true;
+        if (leg.result === 'pending' && matchesSameFixture(leg, matchId, matchLabel)) {
+          const outcome = voidMatch
+            ? 'void'
+            : evaluateServerMatchLeg(leg.marketName, leg.selectionLabel, hs, as, leg.matchLabel || matchLabel);
+          if (outcome !== 'pending') {
+            leg.result = outcome;
+            betTouched = true;
+          }
         }
       }
       if (!betTouched) continue;
@@ -2157,7 +2125,7 @@ function runAutoSettlementScan(bundle: Record<string, unknown>) {
 
   const tryAutoSettle = (matchId: string, matchLabel: string, hs: number, as: number) => {
     const alreadyLogged = st.settlementAudit.some((a) => a.matchId === matchId);
-    const hasPending = hasPendingLegForMatch(st, matchId);
+    const hasPending = hasPendingLegForMatch(st, matchId, matchLabel);
     if (alreadyLogged && !hasPending) return;
 
     const { betsSettled, scoreStr } = settleMatchAcrossUsers(st, matchId, matchLabel, hs, as, 'auto', false);
@@ -2231,6 +2199,31 @@ function runAutoSettlementScan(bundle: Record<string, unknown>) {
     const hs = Number(m.homeScore ?? 0) || 0;
     const as = Number(m.awayScore ?? 0) || 0;
     tryAutoSettle(matchId, `${hName} vs ${aName}`, hs, as);
+  }
+
+  // Also scan SportScore finished fixtures (real final scores across football, basketball, tennis, cricket)
+  const ssObj = (bundle.sportscore as Record<string, { matches?: Array<Record<string, unknown>> } | null>) || {};
+  for (const sportKey of ['football', 'basketball', 'tennis', 'cricket']) {
+    const ssList = ssObj[sportKey]?.matches;
+    if (!Array.isArray(ssList)) continue;
+    for (const item of ssList) {
+      const rawStatus = String(item?.status || '').toLowerCase();
+      if (rawStatus !== 'finished' && rawStatus !== 'ended') continue;
+      const hName = String(item?.home || '').trim();
+      const aName = String(item?.away || '').trim();
+      if (!hName || !aName) continue;
+      const hsRaw = String(item?.home_score ?? '').trim();
+      const asRaw = String(item?.away_score ?? '').trim();
+      if (!/^\d+$/.test(hsRaw) || !/^\d+$/.test(asRaw)) continue;
+      const urlParts = String(item?.url || '').split('/').filter(Boolean);
+      const widgetMatchId = urlParts[urlParts.length - 1] || '';
+      const slug = (widgetMatchId || `${item?.home_slug || hName}-${item?.away_slug || aName}`)
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 48);
+      if (!slug) continue;
+      tryAutoSettle(`ss-${slug}`, `${hName} vs ${aName}`, Number.parseInt(hsRaw, 10), Number.parseInt(asRaw, 10));
+    }
   }
 
   if (changed) saveServerState();
@@ -3220,6 +3213,34 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
           suspendedMatchIds.add(`apif-${String(lo.fixtureId || '')}`);
         }
       }
+      const finishedTeamKeys = new Set<string>();
+      const ssObj = (bundle.sportscore as Record<string, { matches?: Array<Record<string, unknown>> } | null>) || {};
+      for (const sportKey of ['football', 'basketball', 'tennis', 'cricket']) {
+        const ssList = ssObj[sportKey]?.matches;
+        if (!Array.isArray(ssList)) continue;
+        for (const item of ssList) {
+          const rawStatus = String(item?.status || '').toLowerCase();
+          const statusText = String(item?.status_text || '').toLowerCase();
+          const isEnded =
+            rawStatus === 'finished' ||
+            rawStatus === 'ended' ||
+            rawStatus === 'cancelled' ||
+            rawStatus === 'postponed' ||
+            /\b(cancelled|canceled|abandoned|postponed|ft|aet|pen)\b/.test(statusText);
+          const hName = String(item?.home || '').trim();
+          const aName = String(item?.away || '').trim();
+          if (!isEnded || !hName || !aName) continue;
+          const urlParts = String(item?.url || '').split('/').filter(Boolean);
+          const widgetMatchId = urlParts[urlParts.length - 1] || '';
+          const slug = (widgetMatchId || `${item?.home_slug || hName}-${item?.away_slug || aName}`)
+            .replace(/[^a-z0-9]+/gi, '-')
+            .replace(/^-|-$/g, '')
+            .slice(0, 48);
+          if (slug) finishedMatchIds.add(`ss-${slug}`);
+          const tk = teamMatchKeyFromLabel(`${hName} vs ${aName}`);
+          if (tk) finishedTeamKeys.add(tk);
+        }
+      }
       const sap = (bundle.sportsapipro as { v4Matches?: Array<Record<string, unknown>> }) || {};
       for (const m of sap.v4Matches || []) {
         const rawId = m?.id != null ? String(m.id) : '';
@@ -3229,6 +3250,28 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
           homeScore: Number(m.homeScore ?? 0) || 0,
           awayScore: Number(m.awayScore ?? 0) || 0,
         });
+      }
+      for (const entry of espnArr) {
+        for (const ev of entry?.payload?.events || []) {
+          const comps = (ev.competitions as Array<Record<string, unknown>>) || [];
+          const comp = comps[0] || {};
+          const stType = ((comp.status as Record<string, unknown>)?.type as Record<string, unknown>) || {};
+          if (String(stType.state || '').toLowerCase() !== 'post') continue;
+          const competitors = (comp.competitors as Array<Record<string, unknown>>) || [];
+          const h = competitors.find((c) => c.homeAway === 'home') ?? competitors[0];
+          const a = competitors.find((c) => c.homeAway === 'away') ?? competitors[1];
+          const hName = String((h?.team as Record<string, unknown>)?.displayName || '');
+          const aName = String((a?.team as Record<string, unknown>)?.displayName || '');
+          const tk = teamMatchKeyFromLabel(`${hName} vs ${aName}`);
+          if (tk) finishedTeamKeys.add(tk);
+        }
+      }
+      for (const sel of cleanSelections) {
+        const selKey = teamMatchKeyFromLabel(sel.matchLabel);
+        if (finishedMatchIds.has(sel.matchId) || (selKey && finishedTeamKeys.has(selKey))) {
+          res.status(409).json({ error: `Match "${sel.matchLabel}" has already ended.` });
+          return;
+        }
       }
     }
 
