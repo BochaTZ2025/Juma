@@ -3,12 +3,10 @@ import {
   Archive,
   ChevronLeft,
   ChevronRight,
-  Flame,
   LayoutGrid,
   LayoutList,
   Plane,
   Radio,
-  Sparkles,
   Star,
   Trophy,
   Zap,
@@ -39,6 +37,18 @@ import {
 } from '../components/MatchComponents';
 import { BannerCarousel } from '../components/BannerCarousel';
 import { Footer } from '../components/Footer';
+import { getQuickFilterAccentClass, renderQuickFilterIcon } from '../components/QuickFilterIcon';
+import {
+  QUICK_FILTER_STRIP_EVENT,
+  getVisibleQuickFilterTiles,
+  normalizeStoredQuickFilterStrip,
+  readQuickFilterStripFallback,
+  resolveQuickFilterGridClass,
+  writeQuickFilterStripFallback,
+  type QuickFilterStripConfig,
+  type QuickFilterTile,
+} from '../domain/quickFilterStrip';
+import { safeReadJsonOrNull } from '../utils/safeFetch';
 
 type QuickAccessTab = 'highlights' | 'live' | 'today' | 'results';
 
@@ -77,6 +87,42 @@ export const HomeScreen: React.FC = () => {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [onlyWithOdds, setOnlyWithOdds] = useState(false);
   const [modalMatch, setModalMatch] = useState<MatchRow | null>(null);
+  const [quickFilterConfig, setQuickFilterConfig] = useState<QuickFilterStripConfig>(() =>
+    readQuickFilterStripFallback()
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadQuickStrip = async () => {
+      try {
+        const resp = await fetch('/api/quick-filter-strip', { cache: 'no-store' });
+        if (!resp.ok) return;
+        const json = await safeReadJsonOrNull<{ ok?: boolean; config?: QuickFilterStripConfig }>(resp);
+        if (!cancelled && json?.ok && json.config) {
+          const normalized = normalizeStoredQuickFilterStrip(json.config);
+          setQuickFilterConfig(normalized);
+          writeQuickFilterStripFallback(normalized);
+        }
+      } catch {
+        // Offline fallback remains active from localStorage/default
+      }
+    };
+    void loadQuickStrip();
+
+    const onUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<QuickFilterStripConfig>).detail;
+      if (detail) {
+        setQuickFilterConfig(normalizeStoredQuickFilterStrip(detail));
+      } else {
+        void loadQuickStrip();
+      }
+    };
+    window.addEventListener(QUICK_FILTER_STRIP_EVENT, onUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(QUICK_FILTER_STRIP_EVENT, onUpdated);
+    };
+  }, []);
 
   const slides =
     siteSettings.heroSlideUrls.length > 0
@@ -280,35 +326,86 @@ export const HomeScreen: React.FC = () => {
         }
       />
 
-      {/* 4 Quick Summary Tiles */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
-          { label: 'Featured', count: summary.featuredCount, onClick: () => { setQuickTab('highlights'); setSportTab('all'); }, icon: Flame, accent: 'text-[var(--wp-primary)]', isLiveTile: false },
-          { label: 'Upcoming', count: summary.upcomingCount, onClick: () => navigate('upcoming'), icon: Trophy, accent: 'text-[#20F59A]', isLiveTile: false },
-          { label: 'In 6h', count: summary.upcoming6hCount, onClick: () => navigate('upcoming?window=6h'), icon: Sparkles, accent: 'text-sky-400', isLiveTile: false },
-          { label: 'Live Now', count: summary.liveCount, onClick: () => navigate('live'), icon: Radio, accent: 'text-[var(--wp-live)]', isLiveTile: true },
-        ].map((tile) => {
-          const Icon = tile.icon;
-          return (
-            <button
-              key={tile.label}
-              type="button"
-              onClick={tile.onClick}
-              className={`wp-card-interactive flex min-h-[76px] flex-col items-center justify-center p-2.5 text-center ${
-                tile.isLiveTile ? 'border-red-500/40 hover:border-red-500/70' : ''
-              }`}
-            >
-              <Icon className={`h-4 w-4 ${tile.accent}`} />
-              <span className="wp-tabular mt-1 text-lg font-black text-[var(--wp-text)]">
-                {isLoadingFeed && activeMatches.length === 0 ? '—' : tile.count}
-              </span>
-              <span className={`text-[11px] font-semibold ${tile.isLiveTile ? 'text-red-400' : 'text-[var(--wp-muted)]'}`}>
-                {tile.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Admin-Configured Quick Filter Event Strip (renders nothing if disabled or 0 visible tiles) */}
+      {(() => {
+        const visibleTiles = getVisibleQuickFilterTiles(quickFilterConfig);
+        if (visibleTiles.length === 0) return null;
+
+        const upcomingOnly = activeMatches.filter((m) => MatchFilterHelper.isUpcoming(m));
+        const resolveTileCount = (tile: QuickFilterTile): string | number | null => {
+          if (tile.countMode === 'manual') {
+            return tile.manualCount ?? null;
+          }
+          if (isLoadingFeed && activeMatches.length === 0 && tile.countKey !== 'none') {
+            return '—';
+          }
+          switch (tile.countKey) {
+            case 'featured':
+              return summary.featuredCount;
+            case 'upcoming':
+              return summary.upcomingCount;
+            case 'upcoming6h':
+              return summary.upcoming6hCount;
+            case 'upcomingToday':
+              return MatchFilterHelper.upcomingWindow(upcomingOnly, 'today').length;
+            case 'upcomingTomorrow':
+              return MatchFilterHelper.upcomingWindow(upcomingOnly, 'tomorrow').length;
+            case 'upcomingWeekend':
+              return MatchFilterHelper.upcomingWindow(upcomingOnly, 'weekend').length;
+            case 'live':
+              return summary.liveCount;
+            case 'results':
+              return finishedMatches.length;
+            case 'none':
+            default:
+              return null;
+          }
+        };
+
+        const handleTileClick = (tile: QuickFilterTile) => {
+          if (tile.route.startsWith('home:')) {
+            const tabKey = tile.route.slice('home:'.length) as QuickAccessTab;
+            if (tabKey === 'highlights' || tabKey === 'live' || tabKey === 'today' || tabKey === 'results') {
+              setQuickTab(tabKey);
+              setSportTab('all');
+              return;
+            }
+          }
+          navigate(tile.route);
+        };
+
+        return (
+          <div className={resolveQuickFilterGridClass(visibleTiles.length)}>
+            {visibleTiles.map((tile) => {
+              const displayCount = resolveTileCount(tile);
+              return (
+                <button
+                  key={tile.id}
+                  type="button"
+                  onClick={() => handleTileClick(tile)}
+                  className={`wp-card-interactive flex min-h-[76px] flex-col items-center justify-center p-2.5 text-center ${
+                    tile.isLiveTile ? 'border-red-500/40 hover:border-red-500/70' : ''
+                  }`}
+                >
+                  {renderQuickFilterIcon(tile.icon, `h-4 w-4 ${getQuickFilterAccentClass(tile.accent)}`)}
+                  {displayCount !== null && (
+                    <span className="wp-tabular mt-1 text-lg font-black text-[var(--wp-text)]">
+                      {displayCount}
+                    </span>
+                  )}
+                  <span
+                    className={`${displayCount === null ? 'mt-1.5' : ''} text-[11px] font-semibold ${
+                      tile.isLiveTile ? 'text-red-400' : 'text-[var(--wp-muted)]'
+                    }`}
+                  >
+                    {tile.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* Daily Odds Boosts & Featured Accas */}
       {boostedAccas.length > 0 && quickTab === 'highlights' && (

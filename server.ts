@@ -46,6 +46,11 @@ import {
   isSafeBannerImageUrl,
 } from './src/utils/bannerUrls.ts';
 import {
+  createDefaultQuickFilterStripConfig,
+  normalizeStoredQuickFilterStrip,
+  sanitizeQuickFilterStripInput,
+} from './src/domain/quickFilterStrip.ts';
+import {
   computeAdminInsights,
   createOtpForPhone,
   hashPinServer,
@@ -6648,6 +6653,69 @@ export async function createExpressApp(options: CreateAppOptions = {}) {
     );
     saveServerState();
     res.json({ ok: true, banners: sortAdminBanners(ctx.st.banners) });
+  });
+
+  // --- Quick Filter Strip (Public read + Admin-only CRUD / reorder / toggle / restore defaults) ---
+  app.get('/api/quick-filter-strip', (_req, res) => {
+    const st = loadServerState();
+    const config = normalizeStoredQuickFilterStrip(st.quickFilterStrip);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, config });
+  });
+
+  app.get('/api/admin/quick-filter-strip', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    const config = normalizeStoredQuickFilterStrip(ctx.st.quickFilterStrip);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, config });
+  });
+
+  app.put('/api/admin/quick-filter-strip', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    const parsed = sanitizeQuickFilterStripInput(req.body);
+    if (!parsed.ok) {
+      res.status(400).json({ ok: false, error: parsed.error });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    ctx.st.quickFilterStrip = {
+      ...parsed.data,
+      updatedAt: nowIso,
+      updatedBy: ctx.auth.phone,
+    };
+    recordAdminAudit(
+      ctx.st,
+      ctx.auth.phone,
+      ctx.roles,
+      'QUICK_FILTER_STRIP_UPDATE',
+      'home_quick_strip',
+      `stripEnabled=${ctx.st.quickFilterStrip.stripEnabled} tiles=${ctx.st.quickFilterStrip.tiles.length} visible=${ctx.st.quickFilterStrip.tiles.filter((t) => t.enabled).length}`
+    );
+    saveServerState();
+    res.json({ ok: true, config: ctx.st.quickFilterStrip });
+  });
+
+  app.post('/api/admin/quick-filter-strip/reset', (req, res) => {
+    const ctx = requireStaffRoles(req, res, ['admin']);
+    if (!ctx) return;
+    const nowIso = new Date().toISOString();
+    ctx.st.quickFilterStrip = {
+      ...createDefaultQuickFilterStripConfig(),
+      updatedAt: nowIso,
+      updatedBy: ctx.auth.phone,
+    };
+    recordAdminAudit(
+      ctx.st,
+      ctx.auth.phone,
+      ctx.roles,
+      'QUICK_FILTER_STRIP_RESET',
+      'home_quick_strip',
+      'Restored default 4 quick filter tiles'
+    );
+    saveServerState();
+    res.json({ ok: true, config: ctx.st.quickFilterStrip });
   });
 
   registerAgentDepositRoutes(app, {

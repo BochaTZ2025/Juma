@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { AdminAgentDepositManager } from '../components/AdminAgentDepositManager';
 import { AdminBannerManager } from '../components/AdminBannerManager';
+import { AdminQuickFilterManager } from '../components/AdminQuickFilterManager';
 import { AdminCasinoManager } from '../components/AdminCasinoManager';
 import { AdminMatchManager } from '../components/AdminMatchManager';
 import { AdminMonitoringPanel } from '../components/AdminMonitoringPanel';
@@ -59,7 +60,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { safeReadJson, safeReadJsonOrNull } from '../utils/safeFetch';
 
-type AdminTabId = 'overview' | 'monitoring' | 'payment_agents' | 'withdrawals' | 'tron' | 'users' | 'betslips' | 'matches' | 'promos' | 'banners' | 'casino' | 'support' | 'platform';
+type AdminTabId = 'overview' | 'monitoring' | 'payment_agents' | 'withdrawals' | 'tron' | 'users' | 'betslips' | 'matches' | 'promos' | 'banners' | 'quick_filters' | 'casino' | 'support' | 'platform';
 
 interface AdminAllBetRow {
   id: string;
@@ -1357,6 +1358,7 @@ export const AdminScreen: React.FC = () => {
         { id: 'matches', label: 'Matches & Odds', icon: <Activity className="h-4 w-4" /> },
         { id: 'promos', label: 'Promos & Jackpot', icon: <Trophy className="h-4 w-4" /> },
         { id: 'banners', label: 'Banner Management', icon: <ImageIcon className="h-4 w-4" /> },
+        { id: 'quick_filters', label: 'Quick Filter Strip', icon: <Sliders className="h-4 w-4" /> },
         { id: 'casino', label: 'Casino Management', icon: <Coins className="h-4 w-4" /> },
       ],
     },
@@ -1550,6 +1552,15 @@ export const AdminScreen: React.FC = () => {
           {/* ==================== TAB: BANNER MANAGEMENT ==================== */}
           {activeTab === 'banners' && (
             <AdminBannerManager
+              authHeaders={authHeaders}
+              canManage={superAdmin || actorRoles.includes('admin')}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ==================== TAB: QUICK FILTER STRIP ==================== */}
+          {activeTab === 'quick_filters' && (
+            <AdminQuickFilterManager
               authHeaders={authHeaders}
               canManage={superAdmin || actorRoles.includes('admin')}
               onToast={showToast}

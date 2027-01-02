@@ -23,6 +23,11 @@ import type {
   TronDepositSubmission,
   WalletLedgerEntry,
 } from '../src/domain/types.ts';
+import {
+  createDefaultQuickFilterStripConfig,
+  normalizeStoredQuickFilterStrip,
+  type QuickFilterStripConfig,
+} from '../src/domain/quickFilterStrip.ts';
 import { DEFAULT_CASINO_CATALOG } from './casinoEngine.ts';
 import type {
   AgentAssignment,
@@ -232,6 +237,7 @@ export interface ServerPersistState {
   paymentAgents: CountryPaymentAgent[];
   agentDeposits: AgentDepositSubmission[];
   banners: PromoBanner[];
+  quickFilterStrip: QuickFilterStripConfig;
   casinoCatalog: CasinoGame[];
   casinoLedger: CasinoLedgerEntry[];
   casinoActiveRounds: Record<string, ActiveCasinoRound>;
@@ -346,6 +352,7 @@ const DEFAULT_STATE: ServerPersistState = {
   paymentAgents: [],
   agentDeposits: [],
   banners: [],
+  quickFilterStrip: createDefaultQuickFilterStripConfig(),
   casinoCatalog: DEFAULT_CASINO_CATALOG.map((g) => ({ ...g })),
   casinoLedger: [],
   casinoActiveRounds: {},
@@ -423,6 +430,7 @@ export function loadServerState(): ServerPersistState {
         paymentAgents: Array.isArray(parsed.paymentAgents) ? parsed.paymentAgents : [],
         agentDeposits: Array.isArray(parsed.agentDeposits) ? parsed.agentDeposits : [],
         banners: Array.isArray(parsed.banners) ? parsed.banners : [],
+        quickFilterStrip: normalizeStoredQuickFilterStrip(parsed.quickFilterStrip),
         casinoCatalog: mergedCatalog.sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99)),
         casinoLedger: Array.isArray(parsed.casinoLedger) ? parsed.casinoLedger : [],
         casinoActiveRounds:
